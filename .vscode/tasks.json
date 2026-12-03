@@ -1,0 +1,58 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build rotating win streak mod",
+            "command": "bash",
+            "type": "process",
+            "args": [
+                "${workspaceFolder}/scripts/linux/build-rotating-winstreak.sh"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "publish rotating win streak mod",
+            "dependsOn": "build rotating win streak mod",
+            "dependsOrder": "sequence",
+            "command": "bash",
+            "type": "process",
+            "args": [
+                "${workspaceFolder}/scripts/linux/publish-to-workshop.sh"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "deploy rotating win streak mod to ScriptEngine (Linux)",
+            "dependsOn": "build rotating win streak mod",
+            "dependsOrder": "sequence",
+            "type": "process",
+            "command": "bash",
+            "args": [
+                "${workspaceFolder}/scripts/linux/deploy-rotating-winstreak.sh",
+                "scriptengine"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "deploy rotating win streak mod to install to mod folder of lbol's install directory (Linux)",
+            "dependsOn": "build rotating win streak mod",
+            "dependsOrder": "sequence",
+            "type": "process",
+            "command": "bash",
+            "args": [
+                "${workspaceFolder}/scripts/linux/deploy-rotating-winstreak.sh",
+                "modfolder"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "watch rotating win streak mod",
+            "command": "bash",
+            "type": "process",
+            "args": [
+                "${workspaceFolder}/scripts/linux/watch-rotating-winstreak.sh"
+            ],
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}

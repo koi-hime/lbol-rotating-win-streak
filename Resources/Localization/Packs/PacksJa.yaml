@@ -1,0 +1,14 @@
+EmotionalSurge: &emoPack
+  # leave the space in there so the game renders the booster pack name with a space after it.
+  Name: "Emotional Surge拡張パック (Vol.1) "
+  Description: "Emotional Surgeの|こいし専用|カード拡張パック (Yumeiru / ユメイル & Koi-hime / こい姫)"
+
+EmotionalSurge-ClosedEyesofLove: *emoPack
+EmotionalSurge-GeneticsoftheUnconscious: *emoPack
+EmotionalSurge-GrowingPain: *emoPack
+EmotionalSurge-InspirationFrash: *emoPack
+EmotionalSurge-LunaticKnifeofLove: *emoPack
+EmotionalSurge-ParanoiaSweets: *emoPack
+EmotionalSurge-PassionateHeartBurst: *emoPack
+EmotionalSurge-SweetyLove: *emoPack
+EmotionalSurge-UnconsciousLoveCall: *emoPack

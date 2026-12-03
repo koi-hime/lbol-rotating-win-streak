@@ -1,0 +1,9 @@
+ClosedEyesofLoveSe:
+  Name: 閉じた恋の瞳
+  Description: "{PlayerName}が|自閉|を使用した時、追加で{Level}|バリア|を得る。"
+  Brief: "{PlayerName}が|自閉|を使用した時、追加で{Level}|バリア|を得る。"
+
+UnconsciousLoveCallSe:
+  Name: 無意識ラブコール
+  Description: "{PlayerName}による|追加攻撃|または|追撃|を持つ攻撃カードによるダメージは|精密|を持つ。\n{PlayerName}が|恐怖！可愛い電話の音|の効果を得ている場合、すべての攻撃カードによるダメージは|精密|を持つ。"
+  Brief: "{PlayerName}による|追加攻撃|または|追撃|を持つ攻撃カードによるダメージは|精密|を持つ。\n{PlayerName}が|恐怖！可愛い電話の音|の効果を得ている場合、すべての攻撃カードによるダメージは|精密|を持つ。"

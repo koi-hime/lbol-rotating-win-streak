@@ -1,0 +1,7 @@
+{
+  "name": "RotatingWinStreak",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Character-rotating win streak mode for Lost Branch of Legend",
+  "dependencies": ["BepInEx-BepInExPack-5.4.2100", "TeamNeo-Sideloader-0.5.0"]
+}

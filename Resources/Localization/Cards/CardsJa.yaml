@@ -1,0 +1,56 @@
+LunaticKnifeofLove:
+  Name: 恋のルナティックナイフ
+  Description: "|狂える愛|の効果を得る。\n|熱情|に入り、敵に{Damage}ダメージを与える。\n|グレイズ|{Value1}を得る。"
+  FlavorText: "「愛の刃は、狂気の中で最も美しい。」"
+
+PassionateHeartBurst:
+  Name: "熱烈な愛の波動"
+  Description: "敵全体に{Damage}ダメージを与える。\n|熱情|に入る。"
+  FlavorText: "あなたは私の愛から逃れられる？"
+
+GrowingPain:
+  Name: グローイングペイン
+  Description: "敵に|脱力|{Value1}を与え、{Damage}ダメージを与える。\n|弱体|{Value1}を与える。"
+  FlavorText: "「何故私は嫌われ続けるの...？誰もこの痛みを理解してくれない...」"
+  DetailText: "{SelfName}の|脱力|は攻撃が行われる前に発動する。"
+
+InspirationFrash:
+  Name: 閃きの光
+  Description: "敵全体に{Damage}ダメージを与える。\n|閃き|{Value1}を得る。\n|閃いた！|を{Value2}枚山札の上に加える。\n|フィールド|に存在する全ての|閃いた！|を|アップグレード|させる。"
+  FlavorText: "何も描かれてないキャンパスからは無数の閃きが溢れてくる。\nこいしは無意識に想いを描き続ける。"
+
+SweetyLove:
+  Name: 甘い恋
+  Description: "敵に|脱力|{Value1}を与え、{Damage}ダメージを{Value2}回与える。\n|追加攻撃|を{Value2}回行う。\nこのカードを|廃棄|した時、{SelfName}を手札に戻す。"
+  FlavorText: "「やっぱりワタシが好きだよね？」"
+  DetailText: "|廃棄|または|虚無|を持つ場合は|廃棄|される。\n{SelfName}の|脱力|は攻撃が行われる前に発動する。"
+
+ParanoiaSweets:
+  Name: パラノイアスイーツ
+  NonbattleDescription: "|初見|：{PlayerName}のデバフをすべて削除し、戦闘終了までこのカードのコストを{Mana}減らす。\n|保留効果|：{PlayerName}の|疲弊|を解除して、ライフを{Value1}回復する。\n|ターン開始時|：|フィールド|にある状態異常カードを最大{Value2}枚|廃棄|する。"
+  Description: "|初見|：{PlayerName}のデバフをすべて削除し、戦闘終了までこのカードのコストを{Mana}減らす。\n|保留効果|：{PlayerName}の|疲弊|を解除して、ライフを{Value1}回復する。(あと{HealCount}回)\n|ターン開始時|：|フィールド|にある状態異常カードを最大{Value2}枚|廃棄|する。"
+  # debut is disabled
+  ExtraDescription1: "|d:初見：{PlayerName}のデバフをすべて削除し、戦闘終了までこのカードのコストを{Mana}減らす。|\n|保留効果|：{PlayerName}の|疲弊|を解除して、ライフを{Value1}回復する。(あと{HealCount}回)\n|ターン開始時|：|フィールド|にある状態異常カードを最大{Value2}枚|廃棄|する。"
+  # heal is disabled
+  ExtraDescription2: "|初見|：{PlayerName}のデバフをすべて削除し、戦闘終了までこのカードのコストを{Mana}減らす。\n|保留効果|：{PlayerName}の|疲弊|を解除して、|d:ライフを{Value1}回復する。(あと{HealCount}回)|\n|ターン開始時|：|フィールド|にある状態異常カードを最大{Value2}枚|廃棄|する。"
+  # debut and heal is disabled
+  ExtraDescription3: "|d:初見：{PlayerName}のデバフをすべて削除し、戦闘終了までこのカードのコストを{Mana}減らす。|\n|保留効果|：{PlayerName}の|疲弊|を解除して、|d:ライフを{Value1}回復する。(あと{HealCount}回)|\n|ターン開始時|：|フィールド|にある状態異常カードを最大{Value2}枚|廃棄|する。"
+  DetailText: "|{SelfName}|によるライフ回復効果は1度の戦闘につき|{MaxHealCount}|回までしか発動しない。\n|疲弊|は|零れ落ちる意識|の使用によって発生するデバフ。\n|袖の下|、|カエル|、|送金|、|恋文|は{SelfName}によるカード廃棄効果の対象にならない。"
+  FlavorText: "とても甘い恋、考えるだけでも怖いよね～？"
+
+GeneticsoftheUnconscious:
+  Name: 無意識の遺伝子
+  Description: "|無我の境地|の効果を得る。\n敵に{Damage}ダメージを{Value1}回与える。\n|平静|に入る。\n|DNA転写|を{Value2}枚手札に加える。"
+  FlavorText: "心を閉じても、消えることのない無意識の記憶。"
+
+ClosedEyesofLove:
+  Name: 閉じた恋の瞳
+  Description: "{Shield}|バリア|を得る。\n|フィールド|にあるすべての|基本|防御カードを|廃棄|して、|廃棄|した枚数分の|自閉|を山札に加える。それらはコスト{Mana}。\n{PlayerName}が|自閉|を使用する度、追加で{Value1}|バリア|を得る。"
+  # #23EC4D is Koishi's actual name color
+  DetailText: "<color=#23EC4D>こいし</color>を使用時、初期デッキに|自閉|が含まれていた場合、それらは|廃棄|されない。"
+  FlavorText: "こいしの第三の目は閉ざされても、彼女の愛と悲しみが失われることは無かった。"
+
+UnconsciousLoveCall:
+  Name: 無意識ラブコール
+  Description: "{PlayerName}による|追加攻撃|または|追撃|を持つ攻撃カードによるダメージが|精密|を得る。\n{PlayerName}が|恐怖！可愛い電話の音|の効果を得ている場合、すべての攻撃カードによるダメージが|精密|を得る。"
+  FlavorText: "私のラブコールに応えてくれるのは誰かな？"

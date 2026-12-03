@@ -1,0 +1,22 @@
+{
+  "Title": "Rotating Win Streak",
+  "Description": "Play a persistent win streak that rotates through an ordered roster of characters. The roster can include installed modded characters.",
+  "Brief": "Character-rotating win streak mode.",
+  "Changelog": [
+    "v1.0.0: Initial rotating win streak mode."
+  ],
+  "Version": "1.0.0",
+  "Author": "Koihime",
+  "Tags": [
+    "Mod",
+    "Gameplay",
+    "Misc"
+  ],
+  "PublishedFileId": 0,
+  "GUID": "koihime.lbol.rotatingwinstreak",
+  "Dependencies": [
+    "BepInEx-BepInExPack-5.4.2100",
+    "neo.lbol.frameworks.entitySideloader"
+  ],
+  "LastUpdateTime": 0
+}

@@ -1,0 +1,8 @@
+_Plugin:
+  Name: Rotating Win Streak
+
+Rotation:
+  _Name: Character Rotation
+  CharacterIds:
+    Name: Ordered character roster
+    Description: "Comma-separated character IDs in rotation order. Defaults to Reimu,Marisa,Sakuya,Cirno,Koishi. Include IDs from enabled character mods. Changing this roster resets streak progress."

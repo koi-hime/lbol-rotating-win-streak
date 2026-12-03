@@ -1,0 +1,57 @@
+LunaticKnifeofLove:
+  Name: "Knife of Lunatic Love"
+  Description: "Gain effect of |Lunatic Love|.\nDeal {Damage} damage, then enter |Passion|.\nGain {Value1} |Graze|."
+  FlavorText: "The lunacy of love can cut violently."
+
+PassionateHeartBurst:
+  Name: "Passionate Heart Burst"
+  Description: "Deal {Damage} damage to each enemy, then enter |Passion|."
+  FlavorText: "Can you dodge my love?"
+
+GrowingPain:
+  Name: "Growing Pain"
+  Description: "Apply {Value1} |Weak|, then deal {Damage} damage.\nApply {Value1} |Vulnerable|."
+  FlavorText: "Why am I still filled with hatred...? Nobody understands my pain..."
+  DetailText: "|Weak| is |applied| first so that counterattack effects, such as with Rin's Spirit summons will have |Weak| applied before damage is dealt."
+
+InspirationFrash:
+  Name: Shining of Inspiration
+  Description: "Deal {Damage} damage to each enemy.\nGain {Value1} |Inspiration|.\nAdd {Value2} |Eureka{Value2:plural one='' other='s'}!| to top of the draw pile.\n|Upgrade| all |Eureka{Value2:plural one='' other='s'}!| in the |Battlefield|."
+  FlavorText: "With overflowing limitless inspiration from paintless canvas, Koishi draws in her unconscious mind."
+
+SweetyLove:
+  Name: Sweet Love
+  Description: "Apply {Value1} |Weak|, then deals {Damage} damage {Value2} times.\nPerform {Value2} |Follow-Up Attacks|.\nWhenever this card is |Exiled|, it returns to the hand."
+  FlavorText: "Are you in love with me after all?"
+  DetailText: "When |Exiled| by |Exile| or |Ethereal|, it will not return to the hand.\n|Weak| is applied first so that counterattack effects, such as with Rin's Spirit summons, will have |Weak| applied before damage is dealt."
+
+ParanoiaSweets:
+  Name: Sweets of Paranoia
+  NonbattleDescription: "|Debut|: Remove all debuffs from {PlayerName}.　{SelfName} costs {Mana} less this combat.\n|At the end of the turn|: Removes |Fatigue| and heals {Value1} life.\n|At the start of turn|: |Exile| {Value2} Status cards in the |Battlefield|."
+  Description: "|Debut|: Remove all debuffs from {PlayerName}.　{SelfName} costs {Mana} less this combat.\n|At the end of the turn|: Removes |Fatigue| and heals {Value1} life. Healed {HealProcCount} times.\n|At the start of turn|: |Exile| {Value2} Status cards in |Battlefield|."
+  # debut is disabled
+  ExtraDescription1: "|d:Debut: Remove all debuffs from {PlayerName}. {SelfName} costs {Mana} less this combat.|\n|At the end of the turn|: Removes |Fatigue| and heals {Value1} life. Healed {HealProcCount} times.\n|At the start of turn|: |Exile| {Value2} Status cards in the |Battlefield|."
+  # heal is disabled
+  ExtraDescription2: "|Debut|: Remove all debuffs from {PlayerName}. {SelfName} costs {Mana} less this combat.\n|At the end of the turn|: Removes |Fatigue| and |d:heals {Value1} life. Healed {HealProcCount} times|.\n|At the start of turn|: |Exile| {Value2} Status cards in the |Battlefield|."
+  # debut and heal is disabled
+  ExtraDescription3: "|d:Debut: Remove all debuffs from {PlayerName}. {SelfName} costs {Mana} less this combat.|\n|At the end of the turn|: Removes |Fatigue| and |d:heals {Value1} life. Healed {HealProcCount} times|.\n|At the start of turn|: |Exile| {Value2} Status cards in the |Battlefield|."
+  DetailText: "Healing from |{SelfName}| will only trigger |{MaxHealCount}| times per battle.\n|Fatigue| is the debuff applied by |Slipping Consciousness|.\n|Bribery|, |Frog|, |Funds Transfer| and |Love Letter| are not affected by {SelfName}."
+  FlavorText: Love is so sweet, it's scary to think about~
+
+GeneticsoftheUnconscious:
+  Name: Genetics of the Unconscious
+  Description: "Gain effect of |Anatta|.\nDeals {Damage} damage {MultihitCount} times, then enter |Serenity|.\nAdd {Value2} |DNA Transcript{Value2:plural one='' other='s'}| to the hand."
+  FlavorText: "My memory never vanished. I've only closed my heart."
+
+ClosedEyesofLove:
+  Name: Closed Eyes of Love
+  Description: "Gain {Shield} |Barrier|.\n|Exile| all |Basic| defense cards in the |Battlefield|, then add that many |Self-Isolation| to the draw pile. They cost {Mana}.\nWhenever the {PlayerName} plays a |Self-Isolation|, gain {Value1} |Barrier|."
+  # #23EC4D is Koishi's actual name color
+  DetailText: "If player used <color=#23EC4D>Koishi</color> and has |Self-Isolation| in initial deck, those cards are not |Exiled|."
+  FlavorText: "Koishi will never lost her love and sadness. Even her third eye was closed."
+
+UnconsciousLoveCall:
+  Name: Unconscoius Love Call
+  Description: "{PlayerName}'s |Follow-Up Attacks| becomes |Accurate|."
+  DetailText: "If {PlayerName} has effect of |Terrifyingly Cute Call|, then all damage from attack cards becomes |Accurate|."
+  FlavorText: "Who can react to my calls of love?"
