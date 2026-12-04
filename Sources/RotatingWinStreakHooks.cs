@@ -4,20 +4,20 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using BepInEx.Logging;
 using HarmonyLib;
+using Koihime.LBoLModUtilities.Image;
+using Koihime.LBoLModUtilities.UI;
 using LBoL.Core;
 using LBoL.Core.JadeBoxes;
 using LBoL.Core.SaveData;
 using LBoL.Core.Units;
 using LBoL.Presentation;
-using LBoL.Presentation.I10N;
 using LBoL.Presentation.UI;
 using LBoL.Presentation.UI.Dialogs;
-using LBoL.Presentation.UI.ExtraWidgets;
 using LBoL.Presentation.UI.Panels;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace RotatingWinStreak.Sources;
@@ -35,13 +35,6 @@ internal static class RotatingWinStreakState
     private static bool _pendingReloadIsResume;
     private static bool _winContinuationAvailable;
     private static bool _continueRotationRequest;
-    private static MessageDialog _portraitDialog;
-    private static Image _dialogPortrait;
-    private static RectTransform _mainTextRect;
-    private static RectTransform _subTextRect;
-    private static Vector2 _mainTextOriginalOffsetMin;
-    private static Vector2 _subTextOriginalOffsetMin;
-    private static bool _portraitLayoutCaptured;
 
     // A one-shot selection lock ties the user's confirmation to the subsequent StartGame call.
     internal static bool SelectionArmed { get; private set; }
@@ -55,8 +48,9 @@ internal static class RotatingWinStreakState
             ResetProgress();
             BepinexPlugin.ProgressVersion.Value = CurrentProgressVersion;
             BepinexPlugin.SaveProgress();
-            BepinexPlugin.Log.LogInfo(
-                "Reset streak progress to initialize separate Type A and Type B loadout tracking.");
+            BepinexPlugin.Log.DoLog(
+                "Reset streak progress to initialize separate Type A and Type B loadout tracking.",
+                LogLevel.Info);
         }
 
         EnsureRosterSignature();
@@ -79,7 +73,9 @@ internal static class RotatingWinStreakState
             ResetProgress();
             BepinexPlugin.RosterSignature.Value = signature;
             BepinexPlugin.SaveProgress();
-            BepinexPlugin.Log.LogWarning("The configured character rotation changed; win streak progress was reset.");
+            BepinexPlugin.Log.DoLog(
+                "The configured character rotation changed; win streak progress was reset.",
+                LogLevel.Warning);
         }
 
         if (BepinexPlugin.NextIndex.Value < 0 || BepinexPlugin.NextIndex.Value >= ids.Count)
@@ -218,8 +214,9 @@ internal static class RotatingWinStreakState
             !string.Equals(BepinexPlugin.RulesetSignature.Value, signature, StringComparison.Ordinal))
         {
             ResetProgress();
-            BepinexPlugin.Log.LogWarning(
-                "The run's Fate, difficulty, puzzle flags, or Jade Boxes changed; rotating streak progress was reset.");
+            BepinexPlugin.Log.DoLog(
+                "The run's Fate, difficulty, puzzle flags, or Jade Boxes changed; rotating streak progress was reset.",
+                LogLevel.Warning);
         }
 
         BepinexPlugin.RulesetSignature.Value = signature;
@@ -387,8 +384,9 @@ internal static class RotatingWinStreakState
 
         if (!string.Equals(result.PlayerId, BepinexPlugin.ActiveCharacterId.Value, StringComparison.OrdinalIgnoreCase))
         {
-            BepinexPlugin.Log.LogWarning(
-                $"The rotating run ended with player '{result.PlayerId}', but the tracked character was '{BepinexPlugin.ActiveCharacterId.Value}'.");
+            BepinexPlugin.Log.DoLog(
+                $"The rotating run ended with player '{result.PlayerId}', but the tracked character was '{BepinexPlugin.ActiveCharacterId.Value}'.",
+                LogLevel.Warning);
         }
 
         // Ignore results from ordinary runs; only the selected rotating mode affects progress.
@@ -429,7 +427,7 @@ internal static class RotatingWinStreakState
         // Returning to character selection with an active tracked run means it was not completed.
         if (IsRunActive)
         {
-            BepinexPlugin.Log.LogInfo("Treating an unfinished rotating run as a loss.");
+            BepinexPlugin.DebugLog.DoLog("Treating an unfinished rotating run as a loss.");
             RecordLoss();
         }
     }
@@ -447,7 +445,9 @@ internal static class RotatingWinStreakState
         if (currentRun == null || saveData == null)
         {
             _pendingReloadData = null;
-            BepinexPlugin.Log.LogError("Could not inspect the run state before a station restart.");
+            BepinexPlugin.Log.DoLog(
+                "Could not inspect the run state before a station restart.",
+                LogLevel.Error);
             return;
         }
 
@@ -481,7 +481,7 @@ internal static class RotatingWinStreakState
         if (!shouldCount)
         {
             plusOne = false;
-            BepinexPlugin.Log.LogInfo(isResume
+            BepinexPlugin.DebugLog.DoLog(isResume
                 ? "Resuming a suspended run; ReloadTimes was not incremented."
                 : "Station state had no RNG changes; ReloadTimes was not incremented.");
             return;
@@ -491,7 +491,7 @@ internal static class RotatingWinStreakState
         {
             if (!BepinexPlugin.ActiveRunHadCountedReload.Value)
             {
-                BepinexPlugin.Log.LogInfo(
+                BepinexPlugin.DebugLog.DoLog(
                     "A station restart after RNG state changed reset the no-restart streak.");
             }
 
@@ -530,8 +530,9 @@ internal static class RotatingWinStreakState
         var playerType = BepinexPlugin.ActivePlayerType.Value;
         if (activeIndex < 0 || playerType is not (TypeAIndex or TypeBIndex))
         {
-            BepinexPlugin.Log.LogError(
-                $"Could not record a rotating win for character '{activeId}' and loadout index {playerType}.");
+            BepinexPlugin.Log.DoLog(
+                $"Could not record a rotating win for character '{activeId}' and loadout index {playerType}.",
+                LogLevel.Error);
         }
         else
         {
@@ -556,8 +557,9 @@ internal static class RotatingWinStreakState
             }
             else
             {
-                BepinexPlugin.Log.LogWarning(
-                    $"The rotating win for '{activeId}' {GetLoadoutName(playerType)} was already recorded.");
+                BepinexPlugin.Log.DoLog(
+                    $"The rotating win for '{activeId}' {GetLoadoutName(playerType)} was already recorded.",
+                    LogLevel.Warning);
             }
         }
 
@@ -720,16 +722,14 @@ internal static class RotatingWinStreakState
         Action onCancel = null,
         Sprite characterPortrait = null)
     {
-        var dialog = UiManager.GetDialog<MessageDialog>();
-        SetDialogPortrait(dialog, characterPortrait);
-        dialog.Show(new MessageContent
+        DialogUtilities.ShowMessage(new MessageContent
         {
             Icon = MessageIcon.Warning,
             Buttons = DialogButtons.ConfirmCancel,
             Text = text,
             OnConfirm = onConfirm,
             OnCancel = onCancel
-        });
+        }, characterPortrait);
     }
 
     private static Sprite GetCharacterDefeatedPortrait(string characterId)
@@ -739,21 +739,14 @@ internal static class RotatingWinStreakState
             return null;
         }
 
-        var portraits = UiManager.GetPanel<GameResultPanel>().characterDefeatPortraits;
-        if (portraits.TryGetValue(characterId, out var portrait))
+        if (PlayerPortraitUtilities.TryGetDefeatedStand(characterId, out var portrait))
         {
             return portrait;
         }
 
-        var match = portraits.FirstOrDefault(entry =>
-            string.Equals(entry.Key, characterId, StringComparison.OrdinalIgnoreCase));
-        if (match.Value != null)
-        {
-            return match.Value;
-        }
-
-        BepinexPlugin.Log.LogWarning(
-            $"No defeated CharacterStand portrait is loaded for '{characterId}'.");
+        BepinexPlugin.Log.DoLog(
+            $"No defeated CharacterStand portrait is loaded for '{characterId}'.",
+            LogLevel.Warning);
         return null;
     }
 
@@ -764,119 +757,15 @@ internal static class RotatingWinStreakState
             return null;
         }
 
-        var portraits = UiManager.GetPanel<StartGamePanel>().standPicList;
-        if (portraits.TryGetValue(characterId, out var portrait))
+        if (PlayerPortraitUtilities.TryGetCharacterStand(characterId, out var portrait))
         {
             return portrait;
         }
 
-        var match = portraits.FirstOrDefault(entry =>
-            string.Equals(entry.Key, characterId, StringComparison.OrdinalIgnoreCase));
-        if (match.Value != null)
-        {
-            return match.Value;
-        }
-
-        BepinexPlugin.Log.LogWarning(
-            $"No CharacterStand portrait is loaded for '{characterId}'.");
+        BepinexPlugin.Log.DoLog(
+            $"No CharacterStand portrait is loaded for '{characterId}'.",
+            LogLevel.Warning);
         return null;
-    }
-
-    private static void SetDialogPortrait(MessageDialog dialog, Sprite portrait)
-    {
-        if (!_portraitLayoutCaptured || !ReferenceEquals(_portraitDialog, dialog))
-        {
-            ResetDialogPortrait(_portraitDialog);
-            _portraitDialog = dialog;
-            _mainTextRect = dialog.mainText.rectTransform;
-            _subTextRect = dialog.subText.rectTransform;
-            _mainTextOriginalOffsetMin = _mainTextRect.offsetMin;
-            _subTextOriginalOffsetMin = _subTextRect.offsetMin;
-
-            var portraitObject = new GameObject(
-                "RotatingWinStreakCharacterPortrait",
-                typeof(RectTransform),
-                typeof(CanvasRenderer),
-                typeof(Image));
-            portraitObject.transform.SetParent(_mainTextRect.parent, false);
-            portraitObject.transform.SetSiblingIndex(_mainTextRect.GetSiblingIndex());
-            _dialogPortrait = portraitObject.GetComponent<Image>();
-            _dialogPortrait.preserveAspect = true;
-            _dialogPortrait.raycastTarget = false;
-            _portraitLayoutCaptured = true;
-        }
-
-        ResetDialogPortraitLayout();
-        if (portrait == null)
-        {
-            return;
-        }
-
-        var portraitRect = (RectTransform)_dialogPortrait.transform;
-        var parentRect = (RectTransform)_mainTextRect.parent;
-        var height = Mathf.Min(250f, parentRect.rect.height - 16f);
-        if (height <= 0f)
-        {
-            height = 220f;
-        }
-
-        var aspectRatio = portrait.rect.height > 0f ? portrait.rect.width / portrait.rect.height : 0.75f;
-        var width = Mathf.Min(190f, height * aspectRatio);
-        const float portraitPadding = 18f;
-
-        _dialogPortrait.sprite = portrait;
-        _dialogPortrait.gameObject.SetActive(true);
-        portraitRect.anchorMin = new Vector2(0f, 0.5f);
-        portraitRect.anchorMax = new Vector2(0f, 0.5f);
-        portraitRect.pivot = new Vector2(0f, 0.5f);
-        portraitRect.sizeDelta = new Vector2(width, height);
-        portraitRect.anchoredPosition = new Vector2(_mainTextOriginalOffsetMin.x + 8f, 0f);
-        _mainTextRect.offsetMin = _mainTextOriginalOffsetMin + Vector2.right * (width + portraitPadding);
-        _subTextRect.offsetMin = _subTextOriginalOffsetMin + Vector2.right * (width + portraitPadding);
-    }
-
-    internal static void ClearDialogPortrait(MessageDialog dialog)
-    {
-        if (!ReferenceEquals(_portraitDialog, dialog))
-        {
-            return;
-        }
-
-        ResetDialogPortraitLayout();
-    }
-
-    private static void ResetDialogPortrait(MessageDialog dialog)
-    {
-        if (dialog == null || !ReferenceEquals(_portraitDialog, dialog))
-        {
-            return;
-        }
-
-        ResetDialogPortraitLayout();
-    }
-
-    private static void ResetDialogPortraitLayout()
-    {
-        if (!_portraitLayoutCaptured)
-        {
-            return;
-        }
-
-        if (_mainTextRect != null)
-        {
-            _mainTextRect.offsetMin = _mainTextOriginalOffsetMin;
-        }
-
-        if (_subTextRect != null)
-        {
-            _subTextRect.offsetMin = _subTextOriginalOffsetMin;
-        }
-
-        if (_dialogPortrait != null)
-        {
-            _dialogPortrait.sprite = null;
-            _dialogPortrait.gameObject.SetActive(false);
-        }
     }
 
     private static void BeginChallengeSelection(
@@ -932,24 +821,12 @@ internal static class RotatingWinStreakState
 
     private static void ShowInfo(string text)
     {
-        UiManager.GetDialog<MessageDialog>().Show(new MessageContent
+        DialogUtilities.ShowMessage(new MessageContent
         {
             Icon = MessageIcon.Warning,
             Buttons = DialogButtons.Confirm,
             Text = text
         });
-    }
-}
-
-/// <summary>
-/// Restores the stock message layout after a rotating-mode portrait dialog closes.
-/// </summary>
-[HarmonyPatch(typeof(MessageDialog), "OnHiding")]
-internal static class MessageDialogPortraitCleanupPatch
-{
-    private static void Postfix(MessageDialog __instance)
-    {
-        RotatingWinStreakState.ClearDialogPortrait(__instance);
     }
 }
 
@@ -969,80 +846,54 @@ internal static class StartGamePanelAwakePatch
             return;
         }
 
-        var buttonObject = UnityEngine.Object.Instantiate(
-            __instance.characterConfirmButton.gameObject,
-            parent,
-            false);
-        buttonObject.name = ButtonName;
-
-        var button = buttonObject.GetComponent<Button>();
-        if (button == null)
-        {
-            BepinexPlugin.Log.LogError("Could not create the rotating win streak button: the character confirm control has no Button component.");
-            UnityEngine.Object.Destroy(buttonObject);
-            return;
-        }
-
-        button.onClick.RemoveAllListeners();
-        button.onClick.AddListener(() => OnRotatingButtonClicked(__instance));
-        button.interactable = true;
-
-        var colors = button.colors;
-        colors.normalColor = new Color(0.20f, 0.55f, 0.28f, 1f);
-        colors.highlightedColor = new Color(0.27f, 0.68f, 0.35f, 1f);
-        colors.pressedColor = new Color(0.13f, 0.40f, 0.20f, 1f);
-        colors.selectedColor = colors.highlightedColor;
-        button.colors = colors;
-
-        foreach (var localizedText in buttonObject.GetComponentsInChildren<LocalizedText>(true))
-        {
-            UnityEngine.Object.Destroy(localizedText);
-        }
-
-        foreach (var tooltip in buttonObject.GetComponentsInChildren<SimpleTooltipSource>(true))
-        {
-            UnityEngine.Object.Destroy(tooltip);
-        }
-
-        foreach (var eventTrigger in buttonObject.GetComponentsInChildren<EventTrigger>(true))
-        {
-            UnityEngine.Object.Destroy(eventTrigger);
-        }
-
-        var label = buttonObject.GetComponentInChildren<TMP_Text>(true);
-        if (label == null)
-        {
-            BepinexPlugin.Log.LogError("Could not label the rotating win streak button: no TextMeshPro label was found.");
-            UnityEngine.Object.Destroy(buttonObject);
-            return;
-        }
-
-        label.text = "Rotating\nWin Streak";
-        label.alignment = TextAlignmentOptions.Center;
-        label.enableAutoSizing = true;
-        label.fontSizeMin = 14f;
-        label.fontSizeMax = 22f;
-        label.color = Color.white;
-
-        var layout = buttonObject.GetComponent<LayoutElement>() ?? buttonObject.AddComponent<LayoutElement>();
-        layout.ignoreLayout = true;
-
-        var rect = buttonObject.GetComponent<RectTransform>();
         var parentRect = parent as RectTransform;
         var canvas = __instance.GetComponentInParent<Canvas>();
-        if (rect == null || parentRect == null || canvas == null)
+        if (parentRect == null || canvas == null)
         {
-            BepinexPlugin.Log.LogError("Could not position the rotating win streak button because the character screen has no usable canvas layout.");
-            UnityEngine.Object.Destroy(buttonObject);
+            BepinexPlugin.Log.DoLog(
+                "Could not position the rotating win streak button because the character screen has no usable canvas layout.",
+                LogLevel.Error);
             return;
         }
 
-        rect.sizeDelta = new Vector2(Mathf.Max(rect.sizeDelta.x, 190f), Mathf.Max(rect.sizeDelta.y, 56f));
+        Button button;
+        try
+        {
+            button = ButtonUtilities.CloneAndConfigure(
+                __instance.characterConfirmButton,
+                parent,
+                ButtonName,
+                "Rotating\nWin Streak",
+                () => OnRotatingButtonClicked(__instance),
+                minimumSize: new Vector2(190f, 56f),
+                ignoreLayout: true,
+                labelColor: Color.white);
+        }
+        catch (InvalidOperationException exception)
+        {
+            BepinexPlugin.Log.DoLog(
+                $"Could not create the rotating win streak button: {exception.Message}",
+                LogLevel.Error);
+            return;
+        }
+
+        ButtonUtilities.SetColorScheme(
+            button,
+            new Color(0.20f, 0.55f, 0.28f, 1f),
+            new Color(0.27f, 0.68f, 0.35f, 1f),
+            new Color(0.13f, 0.40f, 0.20f, 1f),
+            new Color(0.27f, 0.68f, 0.35f, 1f));
+
+        var buttonObject = button.gameObject;
+        button.interactable = true;
+        var rect = button.GetComponent<RectTransform>();
         var screenPosition = new Vector2(Screen.width * 0.16f, Screen.height * 0.12f);
         var eventCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRect, screenPosition, eventCamera, out var localPosition))
         {
-            BepinexPlugin.Log.LogError("Could not map the rotating win streak button position into the character screen.");
+            BepinexPlugin.Log.DoLog(
+                "Could not map the rotating win streak button position into the character screen.",
+                LogLevel.Error);
             UnityEngine.Object.Destroy(buttonObject);
             return;
         }
@@ -1172,83 +1023,65 @@ internal static class GameResultPanelContinueButtonPatch
         var parent = returnButton.transform.parent;
         if (parent == null)
         {
-            BepinexPlugin.Log.LogError("Could not create the continue-rotation button: the results return button has no parent.");
+            BepinexPlugin.Log.DoLog(
+                "Could not create the continue-rotation button: the results return button has no parent.",
+                LogLevel.Error);
             return;
         }
 
-        var buttonObject = parent.Find(ButtonName)?.gameObject;
-        if (buttonObject == null)
+        var existingButton = parent.Find(ButtonName);
+        if (existingButton != null)
         {
-            buttonObject = UnityEngine.Object.Instantiate(returnButton.gameObject, parent, false);
-            buttonObject.name = ButtonName;
-
-            _continueButton = buttonObject.GetComponent<Button>();
+            _continueButton = existingButton.GetComponent<Button>();
             if (_continueButton == null)
             {
-                BepinexPlugin.Log.LogError("Could not create the continue-rotation button: the results return control has no Button component.");
-                UnityEngine.Object.Destroy(buttonObject);
+                BepinexPlugin.Log.DoLog(
+                    "Could not use the continue-rotation button: the existing control has no Button component.",
+                    LogLevel.Error);
                 return;
             }
 
             _continueButton.onClick.RemoveAllListeners();
             _continueButton.onClick.AddListener(() => OnContinueClicked(__instance));
-            _continueButton.navigation = new Navigation { mode = Navigation.Mode.Automatic };
-
-            foreach (var localizedText in buttonObject.GetComponentsInChildren<LocalizedText>(true))
-            {
-                UnityEngine.Object.Destroy(localizedText);
-            }
-
-            foreach (var tooltip in buttonObject.GetComponentsInChildren<SimpleTooltipSource>(true))
-            {
-                UnityEngine.Object.Destroy(tooltip);
-            }
-
-            foreach (var eventTrigger in buttonObject.GetComponentsInChildren<EventTrigger>(true))
-            {
-                UnityEngine.Object.Destroy(eventTrigger);
-            }
-
-            var label = buttonObject.GetComponentInChildren<TMP_Text>(true);
-            if (label == null)
-            {
-                BepinexPlugin.Log.LogError("Could not label the continue-rotation button: no TextMeshPro label was found.");
-                UnityEngine.Object.Destroy(buttonObject);
-                _continueButton = null;
-                return;
-            }
-
-            label.text = "Continue Rotation";
-            label.alignment = TextAlignmentOptions.Center;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 14f;
-            label.fontSizeMax = 22f;
-
-            var colors = _continueButton.colors;
-            colors.normalColor = new Color(0.20f, 0.55f, 0.28f, 1f);
-            colors.highlightedColor = new Color(0.27f, 0.68f, 0.35f, 1f);
-            colors.pressedColor = new Color(0.13f, 0.40f, 0.20f, 1f);
-            colors.selectedColor = colors.highlightedColor;
-            _continueButton.colors = colors;
-
-            var layout = buttonObject.GetComponent<LayoutElement>() ?? buttonObject.AddComponent<LayoutElement>();
-            layout.ignoreLayout = true;
-
-            var returnRect = returnButton.GetComponent<RectTransform>();
-            var continueRect = buttonObject.GetComponent<RectTransform>();
-            continueRect.anchorMin = returnRect.anchorMin;
-            continueRect.anchorMax = returnRect.anchorMax;
-            continueRect.pivot = returnRect.pivot;
-            var width = Mathf.Max(returnRect.sizeDelta.x, 220f);
-            continueRect.sizeDelta = new Vector2(width, returnRect.sizeDelta.y);
-            continueRect.anchoredPosition = returnRect.anchoredPosition + Vector2.left * (width + 16f);
+            _continueButton.gameObject.SetActive(false);
+            return;
         }
-        else
+
+        var returnRect = returnButton.GetComponent<RectTransform>();
+        var colors = returnButton.colors;
+        colors.normalColor = new Color(0.20f, 0.55f, 0.28f, 1f);
+        colors.highlightedColor = new Color(0.27f, 0.68f, 0.35f, 1f);
+        colors.pressedColor = new Color(0.13f, 0.40f, 0.20f, 1f);
+        colors.selectedColor = colors.highlightedColor;
+
+        try
         {
-            _continueButton = buttonObject.GetComponent<Button>();
+            _continueButton = ButtonUtilities.CloneAndConfigure(
+                returnButton,
+                parent,
+                ButtonName,
+                "Continue Rotation",
+                () => OnContinueClicked(__instance),
+                minimumSize: new Vector2(220f, returnRect.sizeDelta.y),
+                ignoreLayout: true,
+                colors: colors);
+        }
+        catch (InvalidOperationException exception)
+        {
+            BepinexPlugin.Log.DoLog(
+                $"Could not create the continue-rotation button: {exception.Message}",
+                LogLevel.Error);
+            return;
         }
 
-        buttonObject.SetActive(false);
+        _continueButton.interactable = true;
+        var continueRect = _continueButton.GetComponent<RectTransform>();
+        continueRect.anchorMin = returnRect.anchorMin;
+        continueRect.anchorMax = returnRect.anchorMax;
+        continueRect.pivot = returnRect.pivot;
+        continueRect.anchoredPosition =
+            returnRect.anchoredPosition + Vector2.left * (continueRect.sizeDelta.x + 16f);
+        _continueButton.gameObject.SetActive(false);
     }
 
     internal static void SetEligibility(bool eligible)
@@ -1384,7 +1217,9 @@ internal static class GameMasterStartGamePatch
             __args[playerIndex] is not PlayerUnit player ||
             __args[playerIndex + 1] is not PlayerType playerType)
         {
-            BepinexPlugin.Log.LogError("Could not read the selected character from GameMaster.StartGame; the rotating run will not be tracked.");
+            BepinexPlugin.Log.DoLog(
+                "Could not read the selected character from GameMaster.StartGame; the rotating run will not be tracked.",
+                LogLevel.Error);
             RotatingWinStreakState.ClearSelection();
             RotatingWinStreakState.ShowError("Could not read the selected character and loadout. The rotating run was not started.");
             return false;
@@ -1393,8 +1228,9 @@ internal static class GameMasterStartGamePatch
         var typeIndex = playerType == PlayerType.TypeA ? 0 : 1;
         if (!string.Equals(player.Id, RotatingWinStreakState.SelectionTargetId, StringComparison.OrdinalIgnoreCase))
         {
-            BepinexPlugin.Log.LogError(
-                $"The selected character '{player.Id}' did not match the rotating target '{RotatingWinStreakState.SelectionTargetId}'.");
+            BepinexPlugin.Log.DoLog(
+                $"The selected character '{player.Id}' did not match the rotating target '{RotatingWinStreakState.SelectionTargetId}'.",
+                LogLevel.Error);
             RotatingWinStreakState.ClearSelection();
             RotatingWinStreakState.ShowError("The selected character did not match the rotating target. The run was not started.");
             return false;
@@ -1406,7 +1242,9 @@ internal static class GameMasterStartGamePatch
             __args[settingsOffset + 9] is not IEnumerable<JadeBox> jadeBoxes ||
             __args[settingsOffset + 11] is not bool showRandomResult)
         {
-            BepinexPlugin.Log.LogError("Could not read the rotating run's ruleset from GameMaster.StartGame.");
+            BepinexPlugin.Log.DoLog(
+                "Could not read the rotating run's ruleset from GameMaster.StartGame.",
+                LogLevel.Error);
             RotatingWinStreakState.ClearSelection();
             RotatingWinStreakState.ShowError("Could not read the run settings. The rotating run was not started.");
             return false;

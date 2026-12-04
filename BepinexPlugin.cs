@@ -4,7 +4,9 @@ using System.Linq;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
+using BepInEx.Logging;
 using HarmonyLib;
+using Koihime.LBoLModUtilities.Debugging;
 using LibraryPluginInfo = Koihime.LBoLModUtilities.PInfo;
 using LBoL.Core;
 using LBoL.Presentation;
@@ -28,11 +30,13 @@ public sealed class BepinexPlugin : BaseUnityPlugin
     internal const string DefaultVanillaCharacterIds = $"{CharNames.Reimu},{CharNames.Marisa},{CharNames.Sakuya},{CharNames.Cirno},{CharNames.Koishi}";
 
     internal static BepinexPlugin Instance { get; private set; }
-    internal static BepInEx.Logging.ManualLogSource Log { get; private set; }
+    internal static DebugUtilities Log { get; private set; }
+    internal static DebugUtilities DebugLog { get; private set; }
     internal static readonly IResourceSource embeddedSource = new EmbeddedSource(Assembly.GetExecutingAssembly());
 
     internal static ConfigEntry<string> RosterMode { get; private set; }
     internal static ConfigEntry<string> CharacterIds { get; private set; }
+    internal static ConfigEntry<bool> EnableDevLogging { get; private set; }
 
     // HIGH PRIORITY TODO: After profile separation is verified in-game, migrate this plain-text
     // progress to a versioned encrypted/authenticated blob. Client-side encryption only deters casual edits.
@@ -94,12 +98,13 @@ public sealed class BepinexPlugin : BaseUnityPlugin
     private void Awake()
     {
         Instance = this;
-        Log = Logger;
+        Log = new DebugUtilities(Logger, () => true);
 
         DontDestroyOnLoad(gameObject);
         gameObject.hideFlags = HideFlags.HideAndDontSave;
 
         BindConfig();
+        DebugLog = new DebugUtilities(Logger, () => EnableDevLogging.Value);
         RotatingWinStreakState.InitializeRoster();
 
         _harmony = new Harmony(PInfo.GUID);
@@ -110,6 +115,12 @@ public sealed class BepinexPlugin : BaseUnityPlugin
     {
         var hadRosterMode = Config.ContainsKey(new ConfigDefinition("Rotation", "RosterMode"));
         var migratedLegacyRoster = false;
+
+        EnableDevLogging = Config.Bind(
+            "Debugging",
+            "EnableDevLogging",
+            false,
+            "Enable verbose rotating win streak logs for troubleshooting.");
 
         RosterMode = Config.Bind(
             "Rotation",
@@ -147,7 +158,7 @@ public sealed class BepinexPlugin : BaseUnityPlugin
         if (migratedLegacyRoster)
         {
             Config.Save();
-            Logger.LogInfo("Migrated the existing custom character roster to Custom mode.");
+            Log.DoLog("Migrated the existing custom character roster to Custom mode.", LogLevel.Info);
         }
     }
 
@@ -269,8 +280,9 @@ public sealed class BepinexPlugin : BaseUnityPlugin
             RestoreProgress(_legacyProgress);
             _profileProgressMigrationVersion.Value = CurrentProfileProgressVersion;
             Instance.Config.Save();
-            Log.LogInfo(
-                $"Migrated the existing rotating win streak into game profile slot {saveIndex.Value}.");
+            Log.DoLog(
+                $"Migrated the existing rotating win streak into game profile slot {saveIndex.Value}.",
+                LogLevel.Info);
         }
 
         RotatingWinStreakState.InitializeRoster();
