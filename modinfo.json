@@ -16,7 +16,8 @@
   "GUID": "koihime.lbol.rotatingwinstreak",
   "Dependencies": [
     "BepInEx-BepInExPack-5.4.2100",
-    "neo.lbol.frameworks.entitySideloader"
+    "neo.lbol.frameworks.entitySideloader",
+    "koihime.LBoLModUtilities"
   ],
-  "LastUpdateTime": 0
+  "LastUpdateTime": 1796350823
 }

@@ -1,29 +1,53 @@
+using System;
+using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using HarmonyLib;
+using LibraryPluginInfo = Koihime.LBoLModUtilities.PInfo;
+using LBoL.Core;
+using LBoL.Presentation;
 using LBoLEntitySideloader;
 using LBoLEntitySideloader.ModConfigs;
 using LBoLEntitySideloader.Resource;
+using RotatingWinStreak.Sources;
 using UnityEngine;
 
 namespace RotatingWinStreak;
 
+/// <summary>
+/// Registers the mod, persists rotation state, installs UI/game hooks, and draws the active-run HUD.
+/// </summary>
 [BepInPlugin(PInfo.GUID, PInfo.Name, PInfo.Version)]
+[BepInDependency(LibraryPluginInfo.GUID, BepInDependency.DependencyFlags.HardDependency)]
 [BepInDependency(LBoLEntitySideloader.PluginInfo.GUID, BepInDependency.DependencyFlags.HardDependency)]
 [BepInProcess("LBoL.exe")]
 public sealed class BepinexPlugin : BaseUnityPlugin
 {
+    internal const string DefaultVanillaCharacterIds = $"{CharNames.Reimu},{CharNames.Marisa},{CharNames.Sakuya},{CharNames.Cirno},{CharNames.Koishi}";
+
     internal static BepinexPlugin Instance { get; private set; }
     internal static BepInEx.Logging.ManualLogSource Log { get; private set; }
     internal static readonly IResourceSource embeddedSource = new EmbeddedSource(Assembly.GetExecutingAssembly());
 
+    internal static ConfigEntry<string> RosterMode { get; private set; }
     internal static ConfigEntry<string> CharacterIds { get; private set; }
+
+    // HIGH PRIORITY TODO: After profile separation is verified in-game, migrate this plain-text
+    // progress to a versioned encrypted/authenticated blob. Client-side encryption only deters casual edits.
+    // These configuration entries persist the streak and any unresolved loss decision.
     internal static ConfigEntry<int> Wins { get; private set; }
+    internal static ConfigEntry<int> NoRestartWins { get; private set; }
     internal static ConfigEntry<int> NextIndex { get; private set; }
-    internal static ConfigEntry<string> WonCharacterIds { get; private set; }
+    internal static ConfigEntry<string> WonLoadoutIds { get; private set; }
+    internal static ConfigEntry<int> ProgressVersion { get; private set; }
     internal static ConfigEntry<string> RosterSignature { get; private set; }
+    internal static ConfigEntry<string> RulesetSignature { get; private set; }
+    internal static ConfigEntry<string> RulesetSummary { get; private set; }
+    internal static ConfigEntry<string> RulesetFateMode { get; private set; }
     internal static ConfigEntry<bool> ActiveRun { get; private set; }
+    internal static ConfigEntry<bool> ActiveRunHadCountedReload { get; private set; }
     internal static ConfigEntry<string> ActiveCharacterId { get; private set; }
     internal static ConfigEntry<int> ActivePlayerType { get; private set; }
     internal static ConfigEntry<int> ActiveRosterIndex { get; private set; }
@@ -34,9 +58,39 @@ public sealed class BepinexPlugin : BaseUnityPlugin
     internal static ConfigEntry<int> FailedPlayerType { get; private set; }
     internal static ConfigEntry<int> FailedRosterIndex { get; private set; }
 
+    private const int CurrentProfileProgressVersion = 1;
+    private static ConfigEntry<int> _profileProgressMigrationVersion;
+    private static ProgressSnapshot _legacyProgress;
+    private static string _activeProgressProfileKey;
+
     private Harmony _harmony;
     private GUIStyle _hudStyle;
 
+    private sealed class ProgressSnapshot
+    {
+        internal int Wins;
+        internal int NoRestartWins;
+        internal int NextIndex;
+        internal string WonLoadoutIds;
+        internal int ProgressVersion;
+        internal string RosterSignature;
+        internal string RulesetSignature;
+        internal string RulesetSummary;
+        internal string RulesetFateMode;
+        internal bool ActiveRun;
+        internal bool ActiveRunHadCountedReload;
+        internal string ActiveCharacterId;
+        internal int ActivePlayerType;
+        internal int ActiveRosterIndex;
+        internal bool PendingLossChoice;
+        internal string PendingCharacterId;
+        internal int PendingPlayerType;
+        internal string FailedCharacterId;
+        internal int FailedPlayerType;
+        internal int FailedRosterIndex;
+    }
+
+    // BepInEx entry point: bind persistent settings before installing patches that read them.
     private void Awake()
     {
         Instance = this;
@@ -54,34 +108,54 @@ public sealed class BepinexPlugin : BaseUnityPlugin
 
     private void BindConfig()
     {
+        var hadRosterMode = Config.ContainsKey(new ConfigDefinition("Rotation", "RosterMode"));
+        var migratedLegacyRoster = false;
+
+        RosterMode = Config.Bind(
+            "Rotation",
+            "RosterMode",
+            "Vanilla",
+            new ConfigDescription(
+                "Choose the built-in vanilla roster or the custom character roster.",
+                new AcceptableValueList<string>("Vanilla", "Custom")));
+
         CharacterIds = Config.Bind(
             "Rotation",
             "CharacterIds",
-            "Reimu,Marisa,Sakuya,Cirno,Koishi",
-            "Ordered character IDs for the rotation. Use comma-separated IDs from the installed character mods.");
+            DefaultVanillaCharacterIds,
+            "Only used in Custom mode. Enter ordered character IDs separated by commas.");
 
-        Wins = BindHiddenProgress("Wins", 0);
-        NextIndex = BindHiddenProgress("NextIndex", 0);
-        WonCharacterIds = BindHiddenProgress("WonCharacterIds", "");
-        RosterSignature = BindHiddenProgress("RosterSignature", "");
-        ActiveRun = BindHiddenProgress("ActiveRun", false);
-        ActiveCharacterId = BindHiddenProgress("ActiveCharacterId", "");
-        ActivePlayerType = BindHiddenProgress("ActivePlayerType", 0);
-        ActiveRosterIndex = BindHiddenProgress("ActiveRosterIndex", -1);
-        PendingLossChoice = BindHiddenProgress("PendingLossChoice", false);
-        PendingCharacterId = BindHiddenProgress("PendingCharacterId", "");
-        PendingPlayerType = BindHiddenProgress("PendingPlayerType", -1);
-        FailedCharacterId = BindHiddenProgress("FailedCharacterId", "");
-        FailedPlayerType = BindHiddenProgress("FailedPlayerType", 0);
-        FailedRosterIndex = BindHiddenProgress("FailedRosterIndex", -1);
+        if (!hadRosterMode &&
+            !string.Equals(CharacterIds.Value, DefaultVanillaCharacterIds, StringComparison.Ordinal))
+        {
+            RosterMode.Value = "Custom";
+            migratedLegacyRoster = true;
+        }
 
+        BindProgressEntries("Progress");
+        _legacyProgress = CaptureProgress();
+        _profileProgressMigrationVersion = BindHiddenProgress(
+            "Progress",
+            "ProfileScopedProgressVersion",
+            0);
+        BindProgressEntries("Progress_Profile_None");
+        _activeProgressProfileKey = "None";
+
+        // Entity Sideloader supplies the localized label for the visible roster setting.
         ModConfigL10n.Register(PInfo.GUID, embeddedSource);
+
+        if (migratedLegacyRoster)
+        {
+            Config.Save();
+            Logger.LogInfo("Migrated the existing custom character roster to Custom mode.");
+        }
     }
 
-    private ConfigEntry<T> BindHiddenProgress<T>(string key, T defaultValue)
+    // Internal progress is kept in the normal BepInEx config file but hidden from the settings UI.
+    private ConfigEntry<T> BindHiddenProgress<T>(string section, string key, T defaultValue)
     {
         return Config.Bind(
-            "Progress",
+            section,
             key,
             defaultValue,
             new ConfigDescription(
@@ -90,11 +164,124 @@ public sealed class BepinexPlugin : BaseUnityPlugin
                 new ConfigurationManagerAttributes { Hidden = true }));
     }
 
+    private void BindProgressEntries(string section)
+    {
+        Wins = BindHiddenProgress(section, "Wins", 0);
+        NoRestartWins = BindHiddenProgress(section, "NoRestartWins", 0);
+        NextIndex = BindHiddenProgress(section, "NextIndex", 0);
+        WonLoadoutIds = BindHiddenProgress(section, "WonLoadoutIds", "");
+        ProgressVersion = BindHiddenProgress(section, "ProgressVersion", 0);
+        RosterSignature = BindHiddenProgress(section, "RosterSignature", "");
+        RulesetSignature = BindHiddenProgress(section, "RulesetSignature", "");
+        RulesetSummary = BindHiddenProgress(section, "RulesetSummary", "");
+        RulesetFateMode = BindHiddenProgress(section, "RulesetFateMode", "Not set");
+        ActiveRun = BindHiddenProgress(section, "ActiveRun", false);
+        ActiveRunHadCountedReload = BindHiddenProgress(section, "ActiveRunHadCountedReload", false);
+        ActiveCharacterId = BindHiddenProgress(section, "ActiveCharacterId", "");
+        ActivePlayerType = BindHiddenProgress(section, "ActivePlayerType", 0);
+        ActiveRosterIndex = BindHiddenProgress(section, "ActiveRosterIndex", -1);
+        PendingLossChoice = BindHiddenProgress(section, "PendingLossChoice", false);
+        PendingCharacterId = BindHiddenProgress(section, "PendingCharacterId", "");
+        PendingPlayerType = BindHiddenProgress(section, "PendingPlayerType", -1);
+        FailedCharacterId = BindHiddenProgress(section, "FailedCharacterId", "");
+        FailedPlayerType = BindHiddenProgress(section, "FailedPlayerType", 0);
+        FailedRosterIndex = BindHiddenProgress(section, "FailedRosterIndex", -1);
+    }
+
+    private static ProgressSnapshot CaptureProgress()
+    {
+        return new ProgressSnapshot
+        {
+            Wins = Wins.Value,
+            NoRestartWins = NoRestartWins.Value,
+            NextIndex = NextIndex.Value,
+            WonLoadoutIds = WonLoadoutIds.Value,
+            ProgressVersion = ProgressVersion.Value,
+            RosterSignature = RosterSignature.Value,
+            RulesetSignature = RulesetSignature.Value,
+            RulesetSummary = RulesetSummary.Value,
+            RulesetFateMode = RulesetFateMode.Value,
+            ActiveRun = ActiveRun.Value,
+            ActiveRunHadCountedReload = ActiveRunHadCountedReload.Value,
+            ActiveCharacterId = ActiveCharacterId.Value,
+            ActivePlayerType = ActivePlayerType.Value,
+            ActiveRosterIndex = ActiveRosterIndex.Value,
+            PendingLossChoice = PendingLossChoice.Value,
+            PendingCharacterId = PendingCharacterId.Value,
+            PendingPlayerType = PendingPlayerType.Value,
+            FailedCharacterId = FailedCharacterId.Value,
+            FailedPlayerType = FailedPlayerType.Value,
+            FailedRosterIndex = FailedRosterIndex.Value
+        };
+    }
+
+    private static void RestoreProgress(ProgressSnapshot progress)
+    {
+        Wins.Value = progress.Wins;
+        NoRestartWins.Value = progress.NoRestartWins;
+        NextIndex.Value = progress.NextIndex;
+        WonLoadoutIds.Value = progress.WonLoadoutIds;
+        ProgressVersion.Value = progress.ProgressVersion;
+        RosterSignature.Value = progress.RosterSignature;
+        RulesetSignature.Value = progress.RulesetSignature;
+        RulesetSummary.Value = progress.RulesetSummary;
+        RulesetFateMode.Value = progress.RulesetFateMode;
+        ActiveRun.Value = progress.ActiveRun;
+        ActiveRunHadCountedReload.Value = progress.ActiveRunHadCountedReload;
+        ActiveCharacterId.Value = progress.ActiveCharacterId;
+        ActivePlayerType.Value = progress.ActivePlayerType;
+        ActiveRosterIndex.Value = progress.ActiveRosterIndex;
+        PendingLossChoice.Value = progress.PendingLossChoice;
+        PendingCharacterId.Value = progress.PendingCharacterId;
+        PendingPlayerType.Value = progress.PendingPlayerType;
+        FailedCharacterId.Value = progress.FailedCharacterId;
+        FailedPlayerType.Value = progress.FailedPlayerType;
+        FailedRosterIndex.Value = progress.FailedRosterIndex;
+    }
+
+    internal static void EnsureCurrentProgressProfile()
+    {
+        var gameMaster = Singleton<GameMaster>.Instance;
+        ActivateProgressProfile(
+            gameMaster.CurrentSaveIndex,
+            gameMaster.CurrentProfile?.CreationTimestamp);
+    }
+
+    internal static void ActivateProgressProfile(int? saveIndex, string creationTimestamp)
+    {
+        var profileKey = saveIndex.HasValue
+            ? $"Profile_{saveIndex.Value.ToString(CultureInfo.InvariantCulture)}_" +
+              $"{new string((creationTimestamp ?? "").Where(char.IsLetterOrDigit).ToArray())}"
+            : "None";
+
+        if (string.Equals(_activeProgressProfileKey, profileKey, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        SaveProgress();
+        Instance.BindProgressEntries($"Progress_{profileKey}");
+        _activeProgressProfileKey = profileKey;
+
+        if (saveIndex.HasValue &&
+            _profileProgressMigrationVersion.Value < CurrentProfileProgressVersion)
+        {
+            RestoreProgress(_legacyProgress);
+            _profileProgressMigrationVersion.Value = CurrentProfileProgressVersion;
+            Instance.Config.Save();
+            Log.LogInfo(
+                $"Migrated the existing rotating win streak into game profile slot {saveIndex.Value}.");
+        }
+
+        RotatingWinStreakState.InitializeRoster();
+    }
+
     internal static void SaveProgress()
     {
         Instance.Config.Save();
     }
 
+    // Unity calls OnGUI every frame; avoid drawing anything when no tracked run is active.
     private void OnGUI()
     {
         if (!RotatingWinStreakState.IsRunActive)
@@ -113,13 +300,14 @@ public sealed class BepinexPlugin : BaseUnityPlugin
         _hudStyle.normal.textColor = Color.white;
 
         GUI.Label(
-            new Rect(Screen.width - 350f, 92f, 330f, 112f),
+            new Rect(Screen.width - 360f, 92f, 340f, 220f),
             RotatingWinStreakState.GetHudText(),
             _hudStyle);
     }
 
     private void OnDestroy()
     {
+        // Remove Harmony patches when the plugin is unloaded and release the singleton reference.
         _harmony?.UnpatchSelf();
         if (Instance == this)
         {

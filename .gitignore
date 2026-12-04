@@ -364,8 +364,6 @@ FodyWeavers.xsd
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 Directory.Build.props.user
-Directory.Build.props.user.*
-EmotionalSurge/BepinexRelease/**
 BepinexRelease/**
 .git-emotional-surge-backup/
 *.dll

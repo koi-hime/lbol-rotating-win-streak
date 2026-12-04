@@ -3,6 +3,12 @@ _Plugin:
 
 Rotation:
   _Name: Character Rotation
+  RosterMode:
+    Name: Roster mode
+    Description: "Use the built-in five-character roster or enter a custom roster below."
+    Choices:
+      Vanilla: Vanilla
+      Custom: Custom
   CharacterIds:
-    Name: Ordered character roster
-    Description: "Comma-separated character IDs in rotation order. Defaults to Reimu,Marisa,Sakuya,Cirno,Koishi. Include IDs from enabled character mods. Changing this roster resets streak progress."
+    Name: Custom character roster
+    Description: "Only used when Roster mode is Custom. Enter comma-separated character IDs in rotation order. Include IDs from enabled character mods. Changing the effective roster resets streak progress."

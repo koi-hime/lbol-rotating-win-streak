@@ -1,6 +1,6 @@
 ﻿using System.Runtime.CompilerServices;
 
-namespace EmotionalSurge
+namespace RotatingWinStreak
 {
     internal class WatermarkWrapper
     {

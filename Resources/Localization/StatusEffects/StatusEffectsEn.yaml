@@ -1,9 +1,0 @@
-ClosedEyesofLoveSe:
-  Name: Closed Eyes of Love
-  Description: "Whenever the {PlayerName} plays a |Self-Isolation|, gain {Level} |Barrier|."
-  Brief: "Whenever the {PlayerName} plays a |Self-Isolation|, gain {Level} |Barrier|."
-
-UnconsciousLoveCallSe:
-  Name: Unconscious Love Call
-  Description: "{PlayerName}'s |Follow-Up Attacks| becomes |Accurate|. This becomes all attacks while |Terrifyingly Cute Call| is active."
-  Brief: "{PlayerName}'s damage from attack cards that have |Follow-Up Attack| or |Follow-Up Card| becomes |Accurate|.\nIf {PlayerName} has effect of |Terrifyingly Cute Call|, then all damage from attack cards becomes |Accurate|."

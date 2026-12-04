@@ -1,0 +1,21 @@
+<Project>
+    <PropertyGroup>
+        <SteamInstall>C:\Program Files (x86)\Steam\steamapps</SteamInstall>
+        <GameFolder>$(SteamInstall)\common\LBoL</GameFolder>
+        <SteamWorkshopFolder>$(SteamInstall)\workshop\content\1140150</SteamWorkshopFolder>
+        <BepInExFolder>$(SteamWorkshopFolder)\3483706823\BepInEx</BepInExFolder>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Reference Include="LBoL-AddWatermark">
+            <HintPath>$(BepInExFolder)\plugins\LBoL-AddWatermark.dll</HintPath>
+        </Reference>
+        <Reference Include="LBoL-Entity-Sideloader">
+            <HintPath>$(SteamWorkshopFolder)/3572815053/LBoL-Entity-Sideloader.dll</HintPath>
+        </Reference>
+    </ItemGroup>
+
+    <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+        <Exec Command="copy /Y &quot;$(TargetPath)&quot; &quot;$(ProjectDir)&quot;&#xD;&#xA;IF exist &quot;$(BepInExFolder)\scripts\$(AssemblyName)&quot; rmdir /S /Q &quot;$(BepInExFolder)\scripts\$(AssemblyName)&quot;&#xD;&#xA;mkdir &quot;$(BepInExFolder)\scripts\$(AssemblyName)&quot;&#xD;&#xA;rem :skipDir&#xD;&#xA;copy /Y &quot;$(TargetPath)&quot; &quot;$(BepInExFolder)\scripts\$(AssemblyName)&quot;&#xD;&#xA;xcopy /Y /E &quot;$(ProjectDir)Resources\*&quot; &quot;$(BepInExFolder)\scripts\$(AssemblyName)&quot; 1&gt; NUL&#xD;&#xA;powershell -command &quot;Compress-Archive -Path '$(TargetPath)', '$(ProjectDir)Resources\**', '$(ProjectDir)manifest.json', '$(ProjectDir)icon.png', '$(ProjectDir)README.md'   -DestinationPath  '$(ProjectDir)$(AssemblyName)-thunderstore.zip' -Force&quot;" />
+    </Target>
+</Project>

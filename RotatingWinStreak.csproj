@@ -334,11 +334,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Remove="Sources\**\*.cs;Utilities\**\*.cs;WatermarkWrapper.cs" />
+        <Compile Remove="WatermarkWrapper.cs" />
         <EmbeddedResource Remove="Resources\**\*" />
         <EmbeddedResource Include="Resources\Localization\ConfigPanel\ModConfigsEn.yaml" />
         <EmbeddedResource Include="Resources\Localization\ConfigPanel\ModConfigsJa.yaml" />
         <None Include="Directory.Build.props.user" />
+        <ProjectReference Include="..\Koihime.LBoLModUtilities\Koihime.LBoLModUtilities.csproj" />
     </ItemGroup>
 
     <ItemGroup>

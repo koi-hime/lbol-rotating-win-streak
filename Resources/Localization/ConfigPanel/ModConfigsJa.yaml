@@ -3,6 +3,12 @@ _Plugin:
 
 Rotation:
   _Name: キャラクターローテーション
+  RosterMode:
+    Name: ローテーション設定
+    Description: "標準の5キャラクターを使うか、下でカスタムローテーションを設定します。"
+    Choices:
+      Vanilla: 標準
+      Custom: カスタム
   CharacterIds:
-    Name: キャラクター順
-    Description: "ローテーション順にキャラクターIDをカンマ区切りで入力します。初期値はReimu,Marisa,Sakuya,Cirno,Koishiです。有効なキャラクターモッドのIDを指定できます。順番を変更すると連勝記録がリセットされます。"
+    Name: カスタムキャラクター順
+    Description: "ローテーション設定がカスタムの場合のみ使用します。ローテーション順にキャラクターIDをカンマ区切りで入力してください。有効なキャラクターモッドのIDを指定できます。有効なロスターを変更すると連勝記録がリセットされます。"

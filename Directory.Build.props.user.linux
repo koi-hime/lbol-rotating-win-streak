@@ -1,0 +1,26 @@
+<Project>
+    <PropertyGroup>
+        <SteamInstall>/run/media/system/990-EP1-LS/SteamLibrary/steamapps</SteamInstall>
+        <GameFolder>$(SteamInstall)/common/LBoL</GameFolder>
+        <SteamWorkshopFolder>$(SteamInstall)/workshop/content/1140150</SteamWorkshopFolder>
+        <BepInExFolder>$(SteamWorkshopFolder)/3483706823/BepInEx</BepInExFolder>
+
+        <LBOLModdingWorkspace>/run/media/system/990-EP1-LS/Games/Mods/Touhou/Lost Branch of Legend/</LBOLModdingWorkspace>
+        <ModdingToolsRoot>$(LBOLModdingWorkspace)LBoL-ModdingTools</ModdingToolsRoot>
+        <YarnTool>$(LBOLModdingWorkspace)YarnTool</YarnTool>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Reference Include="LBoL-AddWatermark">
+            <HintPath>$(ModdingToolsRoot)/src/LBoL-AddWatermark/LBoL-AddWatermark.dll</HintPath>
+        </Reference>
+
+        <Reference Include="YarnSpinner">
+            <HintPath>$(YarnTool)/YarnSpinner.dll</HintPath>
+        </Reference>
+
+        <Reference Include="LBoL-Entity-Sideloader">
+            <HintPath>$(SteamWorkshopFolder)/3572815053/LBoL-Entity-Sideloader.dll</HintPath>
+        </Reference>
+    </ItemGroup>
+</Project>
