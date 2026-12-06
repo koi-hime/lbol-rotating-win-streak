@@ -16,6 +16,8 @@ using LBoLEntitySideloader.Resource;
 using RotatingWinStreak.Sources;
 using UnityEngine;
 
+using static RotatingWinStreak.Sources.RotatingWinStreakHooks;
+
 namespace RotatingWinStreak;
 
 /// <summary>
@@ -98,13 +100,13 @@ public sealed class BepinexPlugin : BaseUnityPlugin
     private void Awake()
     {
         Instance = this;
-        Log = new DebugUtilities(Logger, () => true, PInfo.Name);
+        Log = new DebugUtilities(Logger, () => true, PInfo.Version, PInfo.Name, PInfo.GUID);
 
         DontDestroyOnLoad(gameObject);
         gameObject.hideFlags = HideFlags.HideAndDontSave;
 
         BindConfig();
-        DebugLog = new DebugUtilities(Logger, () => EnableDevLogging.Value, PInfo.Name);
+        DebugLog = new DebugUtilities(Logger, () => EnableDevLogging.Value, PInfo.Version, PInfo.Name, PInfo.GUID);
         RotatingWinStreakState.InitializeRoster();
 
         _harmony = new Harmony(PInfo.GUID);
