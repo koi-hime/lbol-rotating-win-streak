@@ -46,6 +46,19 @@
             "problemMatcher": "$msCompile"
         },
         {
+            "label": "deploy mod and local dependencies to LBoL mod folder (Linux)",
+            "dependsOn": "build mod",
+            "dependsOrder": "sequence",
+            "type": "process",
+            "command": "bash",
+            "args": [
+                "${workspaceFolder}/scripts/linux/deploy.sh",
+                "modfolder",
+                "--with-dependencies"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
             "label": "watch mod",
             "command": "bash",
             "type": "process",

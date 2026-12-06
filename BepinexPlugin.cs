@@ -98,13 +98,13 @@ public sealed class BepinexPlugin : BaseUnityPlugin
     private void Awake()
     {
         Instance = this;
-        Log = new DebugUtilities(Logger, () => true);
+        Log = new DebugUtilities(Logger, () => true, PInfo.Name);
 
         DontDestroyOnLoad(gameObject);
         gameObject.hideFlags = HideFlags.HideAndDontSave;
 
         BindConfig();
-        DebugLog = new DebugUtilities(Logger, () => EnableDevLogging.Value);
+        DebugLog = new DebugUtilities(Logger, () => EnableDevLogging.Value, PInfo.Name);
         RotatingWinStreakState.InitializeRoster();
 
         _harmony = new Harmony(PInfo.GUID);
@@ -312,7 +312,7 @@ public sealed class BepinexPlugin : BaseUnityPlugin
         _hudStyle.normal.textColor = Color.white;
 
         GUI.Label(
-            new Rect(Screen.width - 360f, 92f, 340f, 220f),
+            new Rect(Screen.width - 600f, 180f, 340f, 220f),
             RotatingWinStreakState.GetHudText(),
             _hudStyle);
     }

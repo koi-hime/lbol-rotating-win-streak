@@ -837,31 +837,34 @@ internal static class RotatingWinStreakState
 internal static class StartGamePanelAwakePatch
 {
     private const string ButtonName = "RotatingWinStreakButton";
-
+    
     private static void Postfix(StartGamePanel __instance)
     {
-        var parent = __instance.characterConfirmButton.transform.parent;
-        if (parent == null || parent.Find(ButtonName) != null)
+        var replayButtonTransform = __instance.replayOpeningButton.transform;
+        
+        var parent_ReplayOpening = replayButtonTransform.parent;
+        if (parent_ReplayOpening == null || parent_ReplayOpening.Find(ButtonName) != null)
         {
             return;
         }
 
-        var parentRect = parent as RectTransform;
-        var canvas = __instance.GetComponentInParent<Canvas>();
-        if (parentRect == null || canvas == null)
+        var replayRect = __instance.replayOpeningButton.GetComponent<RectTransform>();
+        if (replayRect == null)
         {
             BepinexPlugin.Log.DoLog(
-                "Could not position the rotating win streak button because the character screen has no usable canvas layout.",
+                "Could not position the rotating win streak button because the replay-opening button has no RectTransform.",
                 LogLevel.Error);
             return;
         }
 
-        Button button;
+        Button button_RotatingWinStreak;
         try
         {
-            button = ButtonUtilities.CloneAndConfigure(
+            // This clones the character-confirm action button's visuals, not one of the character portrait buttons.
+            // CloneAndConfigure applies its label/click action and size but does not choose its final position.
+            button_RotatingWinStreak = ButtonUtilities.CloneAndConfigure(
                 __instance.characterConfirmButton,
-                parent,
+                parent_ReplayOpening,
                 ButtonName,
                 "Rotating\nWin Streak",
                 () => OnRotatingButtonClicked(__instance),
@@ -877,36 +880,37 @@ internal static class StartGamePanelAwakePatch
             return;
         }
 
-        ButtonUtilities.SetColorScheme(
-            button,
-            new Color(0.20f, 0.55f, 0.28f, 1f),
-            new Color(0.27f, 0.68f, 0.35f, 1f),
-            new Color(0.13f, 0.40f, 0.20f, 1f),
-            new Color(0.27f, 0.68f, 0.35f, 1f));
+        // ButtonUtilities.SetColorScheme(
+        //     button,
+        //     // GlobalConfig.UiGreen,
+        //     new Color(0.20f, 0.55f, 0.28f, 1f),
+        //     new Color(0.27f, 0.68f, 0.35f, 1f),
+        //     new Color(0.13f, 0.40f, 0.20f, 1f),
+        //     new Color(0.27f, 0.68f, 0.35f, 1f));
 
-        var buttonObject = button.gameObject;
-        button.interactable = true;
-        var rect = button.GetComponent<RectTransform>();
-        var screenPosition = new Vector2(Screen.width * 0.16f, Screen.height * 0.12f);
-        var eventCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRect, screenPosition, eventCamera, out var localPosition))
-        {
-            BepinexPlugin.Log.DoLog(
-                "Could not map the rotating win streak button position into the character screen.",
-                LogLevel.Error);
-            UnityEngine.Object.Destroy(buttonObject);
-            return;
-        }
+        button_RotatingWinStreak.interactable = true;
+        var rect = button_RotatingWinStreak.GetComponent<RectTransform>();
 
-        rect.anchorMin = new Vector2(0.5f, 0.5f);
-        rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = localPosition;
+        // Match the replay button's anchors so both anchored positions use the same local reference point.
+        rect.anchorMin = replayRect.anchorMin;
+        rect.anchorMax = replayRect.anchorMax;
+        rect.pivot = replayRect.pivot;
+
+        // Place this button just to the replay button's right, with a 12-unit gap between their edges.
+        // Increase buttonGap to move it farther right; use a negative verticalOffset to move it down.
+        const float buttonGap = 12f;
+        const float verticalOffset = 0f;
+        var horizontalOffset = (replayRect.rect.width + rect.rect.width) / 2f + buttonGap;
+        rect.anchoredPosition = replayRect.anchoredPosition + new Vector2(horizontalOffset, verticalOffset);
+
+        var buttonObject = button_RotatingWinStreak.gameObject;
         buttonObject.SetActive(false);
     }
 
     internal static void OnRotatingButtonClicked(StartGamePanel panel)
     {
+        BepinexPlugin.DebugLog.DoLog("Rotating win streak button clicked.", LogLevel.Info);
+
         RotatingWinStreakState.EnsureRosterSignature();
         if (BepinexPlugin.PendingLossChoice.Value)
         {
@@ -933,21 +937,26 @@ internal static class StartGamePanelAwakePatch
             ? RotatingWinStreakState.FormatLoadoutChoices(availableLoadouts)
             : RotatingWinStreakState.GetLoadoutName(playerType);
 
-        RotatingWinStreakState.ShowChallengeConfirmation(
-            panel,
-            targetId,
-            playerType,
-            isLossContinuation,
-            $"Rotating Win Streak\n\n" +
+        var textLeft = $"Rotating Win Streak\n\n" +
             $"No-restart streak: {BepinexPlugin.NoRestartWins.Value}\n" +
             $"Restart-tolerant streak: {BepinexPlugin.Wins.Value}\n" +
             $"Characters cleared: {RotatingWinStreakState.CountWonCharacters(roster)}/{roster.Count}\n" +
             $"Loadouts cleared: {RotatingWinStreakState.CountWonLoadouts(roster)}/{roster.Count * 2}\n" +
             $"Next character: {targetId}\n" +
-            $"Loadout to clear: {loadoutText}\n\n" +
-            $"Current rules: {(string.IsNullOrEmpty(BepinexPlugin.RulesetSummary.Value) ? "Set by the first run" : BepinexPlugin.RulesetSummary.Value)}\n" +
+            $"Loadout to clear: {loadoutText}\n\n";
+
+        var textRight = $"Current rules: {(string.IsNullOrEmpty(BepinexPlugin.RulesetSummary.Value) ? "Set by the first run" : BepinexPlugin.RulesetSummary.Value)}\n" +
             "Warning: Different Fate, difficulty, puzzle flags, or Jade Boxes reset both streaks and rotation progress.\n\n" +
-            "Confirm to continue to the normal character and difficulty setup. Cancel to leave the rotation unchanged.");
+            "Confirm to continue to the normal character and difficulty setup. Cancel to leave the rotation unchanged.";
+
+        RotatingWinStreakState.ShowChallengeConfirmation(
+            panel,
+            targetId,
+            playerType,
+            isLossContinuation,
+            // Todo: figure out how to display the text as two columns. i guess we can have 3 columns in total
+            // one for the portrait, one for the left text, and one for the right text.
+            textLeft + textRight);
     }
 }
 
@@ -957,6 +966,8 @@ internal static class StartGamePanelAwakePatch
 [HarmonyPatch(typeof(StartGamePanel), "OnShowing")]
 internal static class StartGamePanelShowingPatch
 {
+private static bool _layoutHierarchyLogged;
+
     private static void Postfix(StartGamePanel __instance)
     {
         BepinexPlugin.EnsureCurrentProgressProfile();
@@ -975,7 +986,14 @@ internal static class StartGamePanelShowingPatch
             var label = buttonObject.GetComponentInChildren<TMP_Text>(true);
             if (label != null)
             {
-                label.text = "Rotating\nWin Streak";
+                label.text = "Rotating Win Streak";
+            }
+
+            var replayButtonTransform = __instance.replayOpeningButton.transform;
+            if (!_layoutHierarchyLogged)
+            {
+                LogLayoutHierarchy(replayButtonTransform);
+                _layoutHierarchyLogged = true;
             }
         }
 
@@ -984,6 +1002,31 @@ internal static class StartGamePanelShowingPatch
             StartGamePanelAwakePatch.OnRotatingButtonClicked(__instance);
         }
     }
+
+    private static void LogLayoutHierarchy(Transform start)
+    {
+        BepinexPlugin.DebugLog.DoLog(
+            "Inspecting the replay-opening button and its parent hierarchy for Unity layout groups.",
+            LogLevel.Info);
+
+        var depth = 0;
+        for (var current = start; current != null; current = current.parent, depth++)
+        {
+            var layoutGroups = current.GetComponents<LayoutGroup>();
+            var layoutGroupNames = layoutGroups.Length == 0
+                ? "none"
+                : string.Join(", ", layoutGroups.Select(group => $"{group.GetType().Name}(enabled={group.enabled})"));
+            var rectDescription = current is RectTransform rect
+                ? $"size={rect.rect.size}, anchorMin={rect.anchorMin}, anchorMax={rect.anchorMax}, pivot={rect.pivot}"
+                : "no RectTransform";
+
+            BepinexPlugin.DebugLog.DoLog(
+                $"UI layout [{depth}] '{current.name}' (active={current.gameObject.activeInHierarchy}): " +
+                $"LayoutGroups={layoutGroupNames}; {rectDescription}",
+                LogLevel.Info);
+        }
+    }
+
 }
 
 /// <summary>

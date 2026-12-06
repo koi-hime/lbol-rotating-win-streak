@@ -30,6 +30,10 @@ Streak progress is stored separately for each LBoL game profile, keyed by its sa
 
 Build the solution with the project's `Directory.Build.props.user` configured for the local LBoL installation. The generic Linux scripts resolve their project root relative to the script directory, detect the single root-level `.csproj`, and use a same-name `.slnx` or `.sln` for builds when available. Pass `--name ProjectName` to select a different root-level project, for example `bash scripts/linux/build.sh --name MyMod` or `bash scripts/linux/deploy.sh scriptengine --name MyMod`.
 
+The project uses Krafs.Publicizer's `Unsafe` and `IgnoresAccessChecksTo` runtime strategies for LBoL's Unity/Mono runtime.
+
+ScriptEngine deployment reads `Dependencies` from `modinfo.json` and recursively deploys matching local projects found under `LBOLModdingWorkspace` before the selected mod. To deploy the mod and its matching local dependencies to the regular LBoL `Mods` folder, run `bash scripts/linux/deploy.sh modfolder --with-dependencies` or use the matching VS Code task. A plain `modfolder` deployment still deploys only the selected project. Dependencies without a matching local project are reported and must be installed separately, such as through the Workshop. Deployment replaces only each target mod's own folder.
+
 The reusable helpers are in [Koihime.LBoLModUtilities](../Koihime.LBoLModUtilities/README.md). The mod references the library project for compilation and requires the separately installed library plugin at runtime.
 
 VS Code tasks are available for building, watching, deploying, and publishing.

@@ -7,7 +7,8 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <PublicizerClearCacheOnClean>true</PublicizerClearCacheOnClean>
         <PublicizerLogFilePath>.\Krafs.publicizer.log</PublicizerLogFilePath>
-        <PublicizerRuntimeStrategies>IgnoresAccessChecksTo</PublicizerRuntimeStrategies>
+        <!-- Unity's Mono runtime requires Unsafe; retain the attribute strategy for other runtimes. -->
+        <PublicizerRuntimeStrategies>Unsafe;IgnoresAccessChecksTo</PublicizerRuntimeStrategies>
         <LangVersion>12</LangVersion>
     </PropertyGroup>
 
@@ -30,12 +31,6 @@
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
     </ItemGroup>
-
-    <PropertyGroup>
-        <PublicizerClearCacheOnClean>true</PublicizerClearCacheOnClean>
-        <PublicizerLogFilePath>.\Krafs.publicizer.log</PublicizerLogFilePath>
-        <PublicizerRuntimeStrategies>IgnoresAccessChecksTo</PublicizerRuntimeStrategies>
-    </PropertyGroup>
 
     <!--Don't publicize virtual members which are meant to be overwritten in concrete entity logic types-->
     <ItemGroup>
@@ -340,11 +335,5 @@
         <EmbeddedResource Include="Resources\Localization\ConfigPanel\ModConfigsJa.yaml" />
         <None Include="Directory.Build.props.user" />
         <ProjectReference Include="..\Koihime.LBoLModUtilities\Koihime.LBoLModUtilities.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="Resources\Cards\ClosedEyesofLove\" />
-      <Folder Include="Resources\Cards\UnconsciousLoveCall\" />
-      <Folder Include="Resources\StatusEffects\" />
     </ItemGroup>
 </Project>

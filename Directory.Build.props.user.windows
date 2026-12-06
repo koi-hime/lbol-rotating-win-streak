@@ -15,7 +15,31 @@
         </Reference>
     </ItemGroup>
 
+    <PropertyGroup>
+        <ScriptEngineOutputDir>$(BepInExFolder)\scripts\$(AssemblyName)</ScriptEngineOutputDir>
+        <ThunderstoreArchive>$(ProjectDir)$(AssemblyName)-thunderstore.zip</ThunderstoreArchive>
+    </PropertyGroup>
+
     <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-        <Exec Command="copy /Y &quot;$(TargetPath)&quot; &quot;$(ProjectDir)&quot;&#xD;&#xA;IF exist &quot;$(BepInExFolder)\scripts\$(AssemblyName)&quot; rmdir /S /Q &quot;$(BepInExFolder)\scripts\$(AssemblyName)&quot;&#xD;&#xA;mkdir &quot;$(BepInExFolder)\scripts\$(AssemblyName)&quot;&#xD;&#xA;rem :skipDir&#xD;&#xA;copy /Y &quot;$(TargetPath)&quot; &quot;$(BepInExFolder)\scripts\$(AssemblyName)&quot;&#xD;&#xA;xcopy /Y /E &quot;$(ProjectDir)Resources\*&quot; &quot;$(BepInExFolder)\scripts\$(AssemblyName)&quot; 1&gt; NUL&#xD;&#xA;powershell -command &quot;Compress-Archive -Path '$(TargetPath)', '$(ProjectDir)Resources\**', '$(ProjectDir)manifest.json', '$(ProjectDir)icon.png', '$(ProjectDir)README.md'   -DestinationPath  '$(ProjectDir)$(AssemblyName)-thunderstore.zip' -Force&quot;" />
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ProjectDir)" />
+
+        <RemoveDir Directories="$(ScriptEngineOutputDir)" Condition="Exists('$(ScriptEngineOutputDir)')" />
+        <MakeDir Directories="$(ScriptEngineOutputDir)" />
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ScriptEngineOutputDir)" />
+        <Copy
+            SourceFiles="$(TargetDir)$(AssemblyName).pdb"
+            DestinationFolder="$(ScriptEngineOutputDir)"
+            Condition="Exists('$(TargetDir)$(AssemblyName).pdb')" />
+
+        <ItemGroup>
+            <ScriptResource Include="$(ProjectDir)Resources\**\*" />
+        </ItemGroup>
+        <Copy
+            SourceFiles="@(ScriptResource)"
+            DestinationFiles="@(ScriptResource->'$(ScriptEngineOutputDir)\%(RecursiveDir)%(Filename)%(Extension)')"
+            SkipUnchangedFiles="true"
+            Condition="'@(ScriptResource)' != ''" />
+
+        <Exec Command="powershell -NoProfile -Command &quot;Compress-Archive -Path '$(TargetPath)', '$(ProjectDir)Resources\**', '$(ProjectDir)manifest.json', '$(ProjectDir)icon.png', '$(ProjectDir)README.md' -DestinationPath '$(ThunderstoreArchive)' -Force&quot;" />
     </Target>
 </Project>
