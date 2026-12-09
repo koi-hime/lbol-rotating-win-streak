@@ -45,6 +45,10 @@ internal static class RotatingWinStreakHooks
         internal static bool SelectionArmed { get; private set; }
         internal static string SelectionTargetId { get; private set; }
         internal static bool IsRunActive => BepinexPlugin.ActiveRun.Value;
+        internal static bool HasStreakProgress =>
+            BepinexPlugin.Wins.Value > 0 ||
+            BepinexPlugin.NoRestartWins.Value > 0 ||
+            !string.IsNullOrEmpty(BepinexPlugin.WonLoadoutIds.Value);
 
         internal static void InitializeRoster()
         {
@@ -154,6 +158,11 @@ internal static class RotatingWinStreakHooks
             return count;
         }
 
+        internal static bool IsRosterComplete(List<string> roster)
+        {
+            return roster.Count > 0 && CountWonLoadouts(roster) == roster.Count * 2;
+        }
+
         internal static bool HasWonLoadout(string characterId, int playerType)
         {
             return playerType is TypeAIndex or TypeBIndex &&
@@ -191,7 +200,8 @@ internal static class RotatingWinStreakHooks
             GameDifficulty difficulty,
             PuzzleFlag puzzleFlags,
             IEnumerable<JadeBox> jadeBoxes,
-            bool showRandomResult)
+            bool showRandomResult,
+            GameMode gameMode)
         {
             var fateMode = showRandomResult ? "Reveal Fate" : "Hidden Fate";
             // Sort IDs so equivalent Jade Box selections produce the same signature in any UI order.
@@ -207,27 +217,89 @@ internal static class RotatingWinStreakHooks
                 fateMode,
                 difficulty.ToString(),
                 ((int)puzzleFlags).ToString(CultureInfo.InvariantCulture),
-                jadeBoxSignature);
+                jadeBoxSignature,
+                gameMode.ToString());
+            var oldSignature = BepinexPlugin.RulesetSignature.Value;
+            var compatibleLegacySignature = oldSignature.Split('|').Length == 4 &&
+                string.Equals(
+                    oldSignature,
+                    string.Join("|", signature.Split('|').Take(4)),
+                    StringComparison.Ordinal);
 
             var puzzleSummary = puzzleFlags.ToString();
             var jadeBoxSummary = jadeBoxIds.Length == 0 ? "None" : string.Join(", ", jadeBoxIds);
             var summary =
-                $"Fate: {fateMode}; Difficulty: {difficulty}; " +
+                $"Fate: {fateMode}; Difficulty: {difficulty}; Game mode: {gameMode}; " +
                 $"Puzzle flags: {puzzleSummary}; Jade boxes: {jadeBoxSummary}";
 
-            if (!string.IsNullOrEmpty(BepinexPlugin.RulesetSignature.Value) &&
-                !string.Equals(BepinexPlugin.RulesetSignature.Value, signature, StringComparison.Ordinal))
+            if (!string.IsNullOrEmpty(oldSignature) &&
+                !string.Equals(oldSignature, signature, StringComparison.Ordinal) &&
+                !compatibleLegacySignature)
             {
                 ResetProgress();
                 BepinexPlugin.Log.DoLog(
-                    "The run's Fate, difficulty, puzzle flags, or Jade Boxes changed; rotating streak progress was reset.",
+                    "The run's Fate, difficulty, game mode, puzzle flags, or Jade Boxes changed; rotating streak progress was reset.",
                     LogLevel.Warning);
+            }
+            else if (compatibleLegacySignature)
+            {
+                BepinexPlugin.Log.DoLog(
+                    "Migrated the saved rotating streak ruleset to include game mode.",
+                    LogLevel.Info);
             }
 
             BepinexPlugin.RulesetSignature.Value = signature;
             BepinexPlugin.RulesetSummary.Value = summary;
             BepinexPlugin.RulesetFateMode.Value = fateMode;
             BepinexPlugin.SaveProgress();
+        }
+
+        internal static void RestoreLastRunRuleset(StartGamePanel panel)
+        {
+            if (!HasStreakProgress)
+            {
+                return;
+            }
+
+            var parts = BepinexPlugin.RulesetSignature.Value.Split('|');
+            if ((parts.Length != 4 && parts.Length != 5) ||
+                !Enum.TryParse(parts[1], out GameDifficulty difficulty) ||
+                !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var puzzleValue))
+            {
+                BepinexPlugin.Log.DoLog(
+                    "Could not restore the saved rotating streak run settings; the setup screen will use its defaults.",
+                    LogLevel.Warning);
+                return;
+            }
+
+            var gameMode = parts.Length == 5 && Enum.TryParse(parts[4], out GameMode savedGameMode)
+                ? savedGameMode
+                : GameMode.FreeMode;
+
+            panel.SelectDifficulty((int)difficulty, immediate: true);
+            panel.randomResultSwitch.IsOn = string.Equals(
+                parts[0],
+                "Reveal Fate",
+                StringComparison.OrdinalIgnoreCase);
+            panel.gameModeSwitch.IsOn = gameMode == GameMode.StoryMode;
+
+            var savedPuzzleFlags = (PuzzleFlag)puzzleValue;
+            foreach (var toggle in panel._puzzleToggles)
+            {
+                if (!toggle.Value.IsLock)
+                {
+                    toggle.Value.Toggle.isOn = savedPuzzleFlags.HasFlag(toggle.Key);
+                }
+            }
+
+            var savedJadeBoxIds = new HashSet<string>(
+                parts[3].Split([','], StringSplitOptions.RemoveEmptyEntries)
+                    .Select(Uri.UnescapeDataString),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var toggle in panel._jadeBoxToggles)
+            {
+                toggle.Value.Toggle.isOn = savedJadeBoxIds.Contains(toggle.Key.Id);
+            }
         }
 
         private static HashSet<string> ParseWonLoadouts()
@@ -337,20 +409,65 @@ internal static class RotatingWinStreakHooks
             int playerType,
             bool isLossContinuation,
             string text,
-            string rightColumnText = null)
+            string rightColumnText = null,
+            bool cancelEndsStreak = false,
+            bool autoStart = false)
         {
             ShowDialog(
                 text,
-                () => BeginChallengeSelection(panel, targetId, playerType, isLossContinuation),
+                () =>
+                {
+                    BeginChallengeSelection(panel, targetId, playerType, isLossContinuation);
+                    if (autoStart && SelectionArmed)
+                    {
+                        panel.characterConfirmButton.onClick.Invoke();
+                        panel.difficultyConfirmButton.onClick.Invoke();
+                    }
+                },
                 () =>
                 {
                     if (isLossContinuation)
                     {
                         DeferLossChoice();
                     }
+                    else if (cancelEndsStreak)
+                    {
+                        BepinexPlugin.Instance.StartCoroutine(ShowEndStreakConfirmationNextFrame());
+                    }
                 },
                 GetCharacterStandPortrait(targetId),
                 rightColumnText);
+        }
+
+        private static IEnumerator ShowEndStreakConfirmationNextFrame()
+        {
+            yield return null;
+            ShowEndStreakConfirmation();
+        }
+
+        internal static void ShowEndStreakConfirmation()
+        {
+            ShowDialog(
+                "End the rotating win streak now? This clears both streak counters and all completed loadouts for this profile.",
+                EndStreakManually);
+        }
+
+        internal static void ShowCompletedStreak()
+        {
+            ShowDialog(
+                "Every configured character loadout has been cleared. The rotating win streak is complete.\n\n" +
+                "Confirm: End and clear this streak. Cancel: Keep the completed results.",
+                EndStreakManually);
+        }
+
+        internal static void ShowRunModeConfirmation(Action useRotatingMode, Action useNormalMode)
+        {
+            ShowDialog(
+                "A rotating win streak is active for this profile. Use rotating win streak mode for this run?\n\n" +
+                "Confirm: Count this run toward the rotation. Cancel: Start a normal run and keep the streak unchanged. " +
+                "A different Fate, difficulty, puzzle set, or Jade Box selection resets the existing streak.",
+                useRotatingMode,
+                useNormalMode);
         }
 
         internal static void ResetCharacterSelection(StartGamePanel panel)
@@ -373,6 +490,12 @@ internal static class RotatingWinStreakHooks
         {
             SelectionArmed = false;
             SelectionTargetId = null;
+        }
+
+        internal static void ArmSelection(string targetId)
+        {
+            SelectionTargetId = targetId;
+            SelectionArmed = true;
         }
 
         internal static void BeginTrackedRun(string characterId, int playerType)
@@ -403,8 +526,17 @@ internal static class RotatingWinStreakHooks
                 return false;
             }
 
+            if (BepinexPlugin.RequirePerfectResolution.Value &&
+                result.Type != GameResultType.TrueEnd)
+            {
+                RecordLoss(
+                    $"The run ended with {result.Type}, which does not meet the Perfect-resolution requirement.");
+                return false;
+            }
+
             RecordWin();
-            _winContinuationAvailable = TryGetRoster(out _, out _);
+            _winContinuationAvailable = TryGetRoster(out var roster, out _) &&
+                !IsRosterComplete(roster);
             return _winContinuationAvailable;
         }
 
@@ -575,7 +707,7 @@ internal static class RotatingWinStreakHooks
             BepinexPlugin.SaveProgress();
         }
 
-        private static void RecordLoss()
+        private static void RecordLoss(string reason = null)
         {
             _winContinuationAvailable = false;
             _continueRotationRequest = false;
@@ -597,7 +729,14 @@ internal static class RotatingWinStreakHooks
             ClearActiveRun();
             BepinexPlugin.SaveProgress();
 
-            BepinexPlugin.Instance.StartCoroutine(ShowLossChoiceNextFrame());
+            BepinexPlugin.Instance.StartCoroutine(ShowLossChoiceNextFrame(reason));
+        }
+
+        internal static void EndStreakManually()
+        {
+            ResetProgress();
+            BepinexPlugin.SaveProgress();
+            BepinexPlugin.Log.DoLog("The rotating win streak was ended manually.", LogLevel.Info);
         }
 
         internal static void SetPendingTarget(string characterId, int playerType)
@@ -649,13 +788,13 @@ internal static class RotatingWinStreakHooks
             BepinexPlugin.PendingLossChoice.Value = false;
         }
 
-        private static IEnumerator ShowLossChoiceNextFrame()
+        private static IEnumerator ShowLossChoiceNextFrame(string reason)
         {
             yield return null;
-            ShowRestartOption();
+            ShowRestartOption(reason);
         }
 
-        private static void ShowRestartOption()
+        private static void ShowRestartOption(string reason = null)
         {
             if (!TryGetRoster(out var roster, out var error))
             {
@@ -667,8 +806,10 @@ internal static class RotatingWinStreakHooks
             var firstCharacterId = roster[0];
             var failedCharacterName = GetCharacterDisplayName(BepinexPlugin.FailedCharacterId.Value);
             // MessageDialog only supports Confirm/Cancel, so the three choices are presented in sequence.
+            // todo: perhaps we need to add a custom dialog with three buttons to avoid the extra step.
             ShowDialog(
-                $"Your rotating win streak ended with {failedCharacterName}. " +
+                $"Your rotating win streak ended with {failedCharacterName}" +
+                (string.IsNullOrEmpty(reason) ? "." : $": {reason}") + " " +
                 "Both streaks and all cleared loadouts have been reset.\n\n" +
                 $"Confirm: Restart with {firstCharacterId}, Type A.\n" +
                 $"Cancel: Choose between retrying {failedCharacterName} or taking the next character.",
@@ -930,7 +1071,7 @@ internal static class RotatingWinStreakHooks
             buttonObject.SetActive(false);
         }
 
-        internal static void OnRotatingButtonClicked(StartGamePanel panel)
+        internal static void OnRotatingButtonClicked(StartGamePanel panel, bool autoStart = false)
         {
             BepinexPlugin.DebugLog.DoLog("Rotating win streak button clicked.", LogLevel.Info);
 
@@ -941,19 +1082,48 @@ internal static class RotatingWinStreakHooks
                 return;
             }
 
+            var hasStreakProgress = RotatingWinStreakState.HasStreakProgress;
             if (!RotatingWinStreakState.TryGetRoster(out var roster, out var error))
             {
                 RotatingWinStreakState.ShowError(error);
                 return;
             }
 
+            if (RotatingWinStreakState.IsRosterComplete(roster))
+            {
+                RotatingWinStreakState.ShowCompletedStreak();
+                return;
+            }
+
             var pendingId = BepinexPlugin.PendingCharacterId.Value;
-            var targetId = string.IsNullOrEmpty(pendingId)
-                ? roster[BepinexPlugin.NextIndex.Value]
-                : pendingId;
+            var isStartingNewStreak = !RotatingWinStreakState.HasStreakProgress &&
+                string.IsNullOrEmpty(pendingId) &&
+                string.IsNullOrEmpty(BepinexPlugin.FailedCharacterId.Value);
+            var selectedCharacterId = isStartingNewStreak ? panel._player?.Id : null;
+            var targetId = !string.IsNullOrEmpty(pendingId)
+                ? pendingId
+                : isStartingNewStreak
+                    ? selectedCharacterId
+                    : roster[BepinexPlugin.NextIndex.Value];
+            if (string.IsNullOrEmpty(targetId) ||
+                !roster.Any(id => string.Equals(id, targetId, StringComparison.OrdinalIgnoreCase)))
+            {
+                RotatingWinStreakState.ShowError(
+                    "To start a new rotating win streak, select a character included in the configured roster first.");
+                return;
+            }
+
             var playerType = string.IsNullOrEmpty(pendingId)
                 ? -1
                 : BepinexPlugin.PendingPlayerType.Value;
+            if (playerType < 0)
+            {
+                var unclearedLoadouts = RotatingWinStreakState.GetUnclearedLoadouts(targetId);
+                if (unclearedLoadouts.Count == 1)
+                {
+                    playerType = unclearedLoadouts[0];
+                }
+            }
             var isLossContinuation = !string.IsNullOrEmpty(BepinexPlugin.FailedCharacterId.Value);
             var availableLoadouts = RotatingWinStreakState.GetUnclearedLoadouts(targetId);
             var loadoutText = playerType < 0
@@ -970,7 +1140,9 @@ internal static class RotatingWinStreakHooks
 
             var textRight = $"Current rules: {(string.IsNullOrEmpty(BepinexPlugin.RulesetSummary.Value) ? "Set by the first run" : BepinexPlugin.RulesetSummary.Value)}\n" +
                 "Warning: Different Fate, difficulty, puzzle flags, or Jade Boxes reset both streaks and rotation progress.\n\n" +
-                "Confirm to continue to the normal character and difficulty setup. Cancel to leave the rotation unchanged.";
+                (hasStreakProgress
+                    ? "Confirm to continue. Cancel to end the streak (you will be asked to confirm)."
+                    : "Confirm to continue to the normal character and difficulty setup. Cancel to leave the rotation unchanged.");
 
             RotatingWinStreakState.ShowChallengeConfirmation(
                 panel,
@@ -978,7 +1150,9 @@ internal static class RotatingWinStreakHooks
                 playerType,
                 isLossContinuation,
                 textLeft,
-                textRight);
+                textRight,
+                cancelEndsStreak: hasStreakProgress,
+                autoStart: autoStart);
         }
     }
 
@@ -993,6 +1167,7 @@ internal static class RotatingWinStreakHooks
             BepinexPlugin.EnsureCurrentProgressProfile();
             RotatingWinStreakState.EnsureRosterSignature();
             RotatingWinStreakState.ResetCharacterSelection(__instance);
+            RotatingWinStreakState.RestoreLastRunRuleset(__instance);
 
             if (RotatingWinStreakState.IsRunActive)
             {
@@ -1018,7 +1193,7 @@ internal static class RotatingWinStreakHooks
 
             if (RotatingWinStreakState.ConsumeContinueRotationRequest())
             {
-                StartGamePanelAwakePatch.OnRotatingButtonClicked(__instance);
+                StartGamePanelAwakePatch.OnRotatingButtonClicked(__instance, autoStart: true);
             }
         }
 
@@ -1111,10 +1286,10 @@ internal static class RotatingWinStreakHooks
 
             var returnRect = returnButton.GetComponent<RectTransform>();
             var colors = returnButton.colors;
-            colors.normalColor = new Color(0.20f, 0.55f, 0.28f, 1f);
-            colors.highlightedColor = new Color(0.27f, 0.68f, 0.35f, 1f);
-            colors.pressedColor = new Color(0.13f, 0.40f, 0.20f, 1f);
-            colors.selectedColor = colors.highlightedColor;
+            // colors.normalColor = new Color(0.20f, 0.55f, 0.28f, 1f);
+            // colors.highlightedColor = new Color(0.27f, 0.68f, 0.35f, 1f);
+            // colors.pressedColor = new Color(0.13f, 0.40f, 0.20f, 1f);
+            // colors.selectedColor = colors.highlightedColor;
 
             try
             {
@@ -1141,8 +1316,9 @@ internal static class RotatingWinStreakHooks
             continueRect.anchorMin = returnRect.anchorMin;
             continueRect.anchorMax = returnRect.anchorMax;
             continueRect.pivot = returnRect.pivot;
+            // todo: Place this button just above the return button, with a 16-unit gap between their edges.
             continueRect.anchoredPosition =
-                returnRect.anchoredPosition + Vector2.left * (continueRect.sizeDelta.x + 16f);
+                returnRect.anchoredPosition + Vector2.up * (continueRect.sizeDelta.x + 16f);
             _continueButton.gameObject.SetActive(false);
         }
 
@@ -1255,6 +1431,8 @@ internal static class RotatingWinStreakHooks
     [HarmonyPatch]
     internal static class GameMasterStartGamePatch
     {
+        private static bool _bypassNextModePrompt;
+
         // Game versions expose one of two StartGame overloads; select only the supported signatures.
         private static IEnumerable<MethodBase> TargetMethods()
         {
@@ -1267,10 +1445,21 @@ internal static class RotatingWinStreakHooks
 
         private static bool Prefix(object[] __args)
         {
+            if (_bypassNextModePrompt)
+            {
+                _bypassNextModePrompt = false;
+                return true;
+            }
+
             // Ordinary starts are untouched. A confirmed rotating selection is recorded immediately
             // before the game starts so a crash or abandoned run can be handled on the next visit.
             if (!RotatingWinStreakState.SelectionArmed)
             {
+                if (TryPromptForRotatingMode(__args))
+                {
+                    return false;
+                }
+
                 return true;
             }
 
@@ -1312,7 +1501,22 @@ internal static class RotatingWinStreakHooks
                 return false;
             }
 
-            RotatingWinStreakState.ApplyRunRuleset(difficulty, puzzleFlags, jadeBoxes, showRandomResult);
+            if (__args[settingsOffset + 10] is not GameMode gameMode)
+            {
+                BepinexPlugin.Log.DoLog(
+                    "Could not read the rotating run's game mode.",
+                    LogLevel.Error);
+                RotatingWinStreakState.ClearSelection();
+                RotatingWinStreakState.ShowError("Could not read the game mode. The rotating run was not started.");
+                return false;
+            }
+
+            RotatingWinStreakState.ApplyRunRuleset(
+                difficulty,
+                puzzleFlags,
+                jadeBoxes,
+                showRandomResult,
+                gameMode);
 
             if (RotatingWinStreakState.HasWonLoadout(player.Id, typeIndex))
             {
@@ -1326,6 +1530,74 @@ internal static class RotatingWinStreakHooks
 
             RotatingWinStreakState.BeginTrackedRun(player.Id, typeIndex);
             return true;
+        }
+
+        private static bool TryPromptForRotatingMode(object[] args)
+        {
+            if (!RotatingWinStreakState.HasStreakProgress)
+            {
+                return false;
+            }
+
+            var playerIndex = args.Length == 13 ? 3 : 2;
+            if (args.Length <= playerIndex + 1 ||
+                args[playerIndex] is not PlayerUnit player ||
+                args[playerIndex + 1] is not PlayerType playerType ||
+                !RotatingWinStreakState.TryGetRoster(out var roster, out _) ||
+                RotatingWinStreakState.FindRosterIndex(roster, player.Id) < 0)
+            {
+                return false;
+            }
+
+            var typeIndex = playerType == PlayerType.TypeA ? 0 : 1;
+            if (RotatingWinStreakState.HasWonLoadout(player.Id, typeIndex))
+            {
+                return false;
+            }
+
+            var startArguments = args.ToArray();
+            RotatingWinStreakState.ShowRunModeConfirmation(
+                () =>
+                {
+                    RotatingWinStreakState.ArmSelection(player.Id);
+                    InvokeSeededStart(startArguments, bypassModePrompt: false);
+                },
+                () => InvokeSeededStart(startArguments, bypassModePrompt: true));
+            return true;
+        }
+
+        private static void InvokeSeededStart(object[] arguments, bool bypassModePrompt)
+        {
+            var seededArguments = arguments.Length == 13
+                ? arguments
+                : new object[] { null }.Concat(arguments).ToArray();
+            var startMethod = typeof(GameMaster)
+                .GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .Single(method =>
+                    method.Name == nameof(GameMaster.StartGame) &&
+                    method.GetParameters().Length == 13);
+
+            _bypassNextModePrompt = bypassModePrompt;
+            try
+            {
+                startMethod.Invoke(null, seededArguments);
+            }
+            catch (TargetInvocationException exception) when (exception.InnerException != null)
+            {
+                _bypassNextModePrompt = false;
+                BepinexPlugin.Log.DoLog(
+                    $"Could not resume the pending game start: {exception.InnerException}",
+                    LogLevel.Error);
+                RotatingWinStreakState.ShowError("Could not start the selected run. See the mod log for details.");
+            }
+            catch (Exception exception)
+            {
+                _bypassNextModePrompt = false;
+                BepinexPlugin.Log.DoLog(
+                    $"Could not resume the pending game start: {exception}",
+                    LogLevel.Error);
+                RotatingWinStreakState.ShowError("Could not start the selected run. See the mod log for details.");
+            }
         }
     }
 

@@ -12,3 +12,6 @@ Rotation:
   CharacterIds:
     Name: Custom character roster
     Description: "Only used when Roster mode is Custom. Enter comma-separated character IDs in rotation order. Include IDs from enabled character mods. Changing the effective roster resets streak progress."
+  RequirePerfectResolution:
+    Name: Require Perfect resolution
+    Description: "When enabled, only a True End counts as a win. A normal ending, including losing at Seija, ends the Perfect-resolution streak."

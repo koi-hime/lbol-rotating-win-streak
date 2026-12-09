@@ -38,6 +38,7 @@ public sealed class BepinexPlugin : BaseUnityPlugin
 
     internal static ConfigEntry<string> RosterMode { get; private set; }
     internal static ConfigEntry<string> CharacterIds { get; private set; }
+    internal static ConfigEntry<bool> RequirePerfectResolution { get; private set; }
     internal static ConfigEntry<bool> EnableDevLogging { get; private set; }
 
     // HIGH PRIORITY TODO: After profile separation is verified in-game, migrate this plain-text
@@ -137,6 +138,12 @@ public sealed class BepinexPlugin : BaseUnityPlugin
             "CharacterIds",
             DefaultVanillaCharacterIds,
             "Only used in Custom mode. Enter ordered character IDs separated by commas.");
+
+        RequirePerfectResolution = Config.Bind(
+            "Rotation",
+            "RequirePerfectResolution",
+            true,
+            "Require a True End (Perfect resolution) to count a run as a win.");
 
         if (!hadRosterMode &&
             !string.Equals(CharacterIds.Value, DefaultVanillaCharacterIds, StringComparison.Ordinal))
@@ -309,12 +316,12 @@ public sealed class BepinexPlugin : BaseUnityPlugin
             fontSize = 16,
             richText = true,
             wordWrap = true,
-            padding = new RectOffset(12, 12, 8, 8)
+            padding = new RectOffset(12, 12, 0, 0)
         };
         _hudStyle.normal.textColor = Color.white;
 
         GUI.Label(
-            new Rect(Screen.width - 600f, 180f, 340f, 220f),
+            new Rect(Screen.width - 340f, 240f, 340f, 220f),
             RotatingWinStreakState.GetHudText(),
             _hudStyle);
     }
