@@ -8,7 +8,11 @@
   ],
   "Version": "1.0.1",
   "Author": "Koihime",
-  "Tags": ["Mod", "Gameplay", "Misc"],
+  "Tags": [
+    "Mod",
+    "Gameplay",
+    "Misc"
+  ],
   "PublishedFileId": 0,
   "GUID": "koihime.lbol.rotatingwinstreak",
   "Dependencies": [
@@ -16,5 +20,5 @@
     "neo.lbol.frameworks.entitySideloader",
     "koihime.LBoLModUtilities"
   ],
-  "LastUpdateTime": 1796842507
+  "LastUpdateTime": 1796842657
 }

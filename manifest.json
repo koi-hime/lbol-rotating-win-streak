@@ -1,7 +1,7 @@
 {
   "name": "RotatingWinStreak",
-  "version_number": "1.0.0",
-  "website_url": "",
+  "version_number": "1.0.1",
+  "website_url": "https://github.com/koi-hime/lbol-rotating-win-streak",
   "description": "Character-rotating win streak mode for Lost Branch of Legend",
   "dependencies": [
     "Koihime-LBoLModUtilities-1.0.0",
