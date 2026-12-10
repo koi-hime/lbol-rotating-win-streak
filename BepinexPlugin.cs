@@ -20,6 +20,16 @@ using static RotatingWinStreak.Sources.RotatingWinStreakHooks;
 
 namespace RotatingWinStreak;
 
+internal static class ProgressDefaults
+{
+    internal const int Zero = 0;
+    internal const int Unassigned = -1;
+    internal const string EmptyText = "";
+    internal const string RulesetNotSet = "Not set";
+    internal const bool False = false;
+    internal const int InitialPlayerType = Zero;
+}
+
 /// <summary>
 /// Registers the mod, persists rotation state, installs UI/game hooks, and draws the active-run HUD.
 /// </summary>
@@ -122,7 +132,7 @@ public sealed class BepinexPlugin : BaseUnityPlugin
         EnableDevLogging = Config.Bind(
             "Debugging",
             "EnableDevLogging",
-            false,
+            DebugUtilities.DefaultEnabled,
             "Enable verbose rotating win streak logs for troubleshooting.");
 
         RosterMode = Config.Bind(
@@ -157,7 +167,7 @@ public sealed class BepinexPlugin : BaseUnityPlugin
         _profileProgressMigrationVersion = BindHiddenProgress(
             "Progress",
             "ProfileScopedProgressVersion",
-            0);
+            ProgressDefaults.Zero);
         BindProgressEntries("Progress_Profile_None");
         _activeProgressProfileKey = "None";
 
@@ -186,26 +196,26 @@ public sealed class BepinexPlugin : BaseUnityPlugin
 
     private void BindProgressEntries(string section)
     {
-        Wins = BindHiddenProgress(section, "Wins", 0);
-        NoRestartWins = BindHiddenProgress(section, "NoRestartWins", 0);
-        NextIndex = BindHiddenProgress(section, "NextIndex", 0);
-        WonLoadoutIds = BindHiddenProgress(section, "WonLoadoutIds", "");
-        ProgressVersion = BindHiddenProgress(section, "ProgressVersion", 0);
-        RosterSignature = BindHiddenProgress(section, "RosterSignature", "");
-        RulesetSignature = BindHiddenProgress(section, "RulesetSignature", "");
-        RulesetSummary = BindHiddenProgress(section, "RulesetSummary", "");
-        RulesetFateMode = BindHiddenProgress(section, "RulesetFateMode", "Not set");
-        ActiveRun = BindHiddenProgress(section, "ActiveRun", false);
-        ActiveRunHadCountedReload = BindHiddenProgress(section, "ActiveRunHadCountedReload", false);
-        ActiveCharacterId = BindHiddenProgress(section, "ActiveCharacterId", "");
-        ActivePlayerType = BindHiddenProgress(section, "ActivePlayerType", 0);
-        ActiveRosterIndex = BindHiddenProgress(section, "ActiveRosterIndex", -1);
-        PendingLossChoice = BindHiddenProgress(section, "PendingLossChoice", false);
-        PendingCharacterId = BindHiddenProgress(section, "PendingCharacterId", "");
-        PendingPlayerType = BindHiddenProgress(section, "PendingPlayerType", -1);
-        FailedCharacterId = BindHiddenProgress(section, "FailedCharacterId", "");
-        FailedPlayerType = BindHiddenProgress(section, "FailedPlayerType", 0);
-        FailedRosterIndex = BindHiddenProgress(section, "FailedRosterIndex", -1);
+        Wins = BindHiddenProgress(section, "Wins", ProgressDefaults.Zero);
+        NoRestartWins = BindHiddenProgress(section, "NoRestartWins", ProgressDefaults.Zero);
+        NextIndex = BindHiddenProgress(section, "NextIndex", ProgressDefaults.Zero);
+        WonLoadoutIds = BindHiddenProgress(section, "WonLoadoutIds", ProgressDefaults.EmptyText);
+        ProgressVersion = BindHiddenProgress(section, "ProgressVersion", ProgressDefaults.Zero);
+        RosterSignature = BindHiddenProgress(section, "RosterSignature", ProgressDefaults.EmptyText);
+        RulesetSignature = BindHiddenProgress(section, "RulesetSignature", ProgressDefaults.EmptyText);
+        RulesetSummary = BindHiddenProgress(section, "RulesetSummary", ProgressDefaults.EmptyText);
+        RulesetFateMode = BindHiddenProgress(section, "RulesetFateMode", ProgressDefaults.RulesetNotSet);
+        ActiveRun = BindHiddenProgress(section, "ActiveRun", ProgressDefaults.False);
+        ActiveRunHadCountedReload = BindHiddenProgress(section, "ActiveRunHadCountedReload", ProgressDefaults.False);
+        ActiveCharacterId = BindHiddenProgress(section, "ActiveCharacterId", ProgressDefaults.EmptyText);
+        ActivePlayerType = BindHiddenProgress(section, "ActivePlayerType", ProgressDefaults.InitialPlayerType);
+        ActiveRosterIndex = BindHiddenProgress(section, "ActiveRosterIndex", ProgressDefaults.Unassigned);
+        PendingLossChoice = BindHiddenProgress(section, "PendingLossChoice", ProgressDefaults.False);
+        PendingCharacterId = BindHiddenProgress(section, "PendingCharacterId", ProgressDefaults.EmptyText);
+        PendingPlayerType = BindHiddenProgress(section, "PendingPlayerType", ProgressDefaults.Unassigned);
+        FailedCharacterId = BindHiddenProgress(section, "FailedCharacterId", ProgressDefaults.EmptyText);
+        FailedPlayerType = BindHiddenProgress(section, "FailedPlayerType", ProgressDefaults.InitialPlayerType);
+        FailedRosterIndex = BindHiddenProgress(section, "FailedRosterIndex", ProgressDefaults.Unassigned);
     }
 
     private static ProgressSnapshot CaptureProgress()

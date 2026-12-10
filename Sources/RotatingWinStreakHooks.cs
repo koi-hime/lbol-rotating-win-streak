@@ -33,7 +33,7 @@ internal static class RotatingWinStreakHooks
     internal static class RotatingWinStreakState
     {
         private const int CurrentProgressVersion = 1;
-        private const int TypeAIndex = 0;
+        private const int TypeAIndex = ProgressDefaults.InitialPlayerType;
         private const int TypeBIndex = 1;
         private static GameRunSaveData _pendingReloadData;
         private static bool _pendingReloadShouldCount;
@@ -89,7 +89,7 @@ internal static class RotatingWinStreakHooks
 
             if (BepinexPlugin.NextIndex.Value < 0 || BepinexPlugin.NextIndex.Value >= ids.Count)
             {
-                BepinexPlugin.NextIndex.Value = 0;
+                BepinexPlugin.NextIndex.Value = ProgressDefaults.Zero;
                 BepinexPlugin.SaveProgress();
             }
         }
@@ -439,24 +439,24 @@ internal static class RotatingWinStreakHooks
 
             var roster = ParseCharacterIds();
             BepinexPlugin.ActiveRun.Value = true;
-            BepinexPlugin.ActiveRunHadCountedReload.Value = false;
+            BepinexPlugin.ActiveRunHadCountedReload.Value = ProgressDefaults.False;
             BepinexPlugin.ActiveCharacterId.Value = characterId;
             BepinexPlugin.ActivePlayerType.Value = playerType;
             BepinexPlugin.ActiveRosterIndex.Value = FindRosterIndex(roster, characterId);
-            BepinexPlugin.PendingLossChoice.Value = false;
-            BepinexPlugin.PendingCharacterId.Value = "";
-            BepinexPlugin.PendingPlayerType.Value = -1;
-            BepinexPlugin.FailedCharacterId.Value = "";
-            BepinexPlugin.FailedPlayerType.Value = 0;
-            BepinexPlugin.FailedRosterIndex.Value = -1;
+            BepinexPlugin.PendingLossChoice.Value = ProgressDefaults.False;
+            BepinexPlugin.PendingCharacterId.Value = ProgressDefaults.EmptyText;
+            BepinexPlugin.PendingPlayerType.Value = ProgressDefaults.Unassigned;
+            BepinexPlugin.FailedCharacterId.Value = ProgressDefaults.EmptyText;
+            BepinexPlugin.FailedPlayerType.Value = ProgressDefaults.InitialPlayerType;
+            BepinexPlugin.FailedRosterIndex.Value = ProgressDefaults.Unassigned;
             BepinexPlugin.SaveProgress();
         }
 
         internal static void ShowDialogForPendingLoss()
         {
-            BepinexPlugin.PendingLossChoice.Value = false;
-            BepinexPlugin.PendingCharacterId.Value = "";
-            BepinexPlugin.PendingPlayerType.Value = -1;
+            BepinexPlugin.PendingLossChoice.Value = ProgressDefaults.False;
+            BepinexPlugin.PendingCharacterId.Value = ProgressDefaults.EmptyText;
+            BepinexPlugin.PendingPlayerType.Value = ProgressDefaults.Unassigned;
             BepinexPlugin.SaveProgress();
             BepinexPlugin.Instance.StartCoroutine(ShowLossNoticeNextFrame());
         }
@@ -697,7 +697,7 @@ internal static class RotatingWinStreakHooks
                 }
 
                 BepinexPlugin.ActiveRunHadCountedReload.Value = true;
-                BepinexPlugin.NoRestartWins.Value = 0;
+                BepinexPlugin.NoRestartWins.Value = ProgressDefaults.Zero;
                 BepinexPlugin.SaveProgress();
             }
         }
@@ -778,16 +778,16 @@ internal static class RotatingWinStreakHooks
             var failedIndex = BepinexPlugin.ActiveRosterIndex.Value;
 
             // A run loss resets both streaks and rotation progress while retaining context for the notice.
-            BepinexPlugin.Wins.Value = 0;
-            BepinexPlugin.NoRestartWins.Value = 0;
-            BepinexPlugin.NextIndex.Value = 0;
-            BepinexPlugin.WonLoadoutIds.Value = "";
+            BepinexPlugin.Wins.Value = ProgressDefaults.Zero;
+            BepinexPlugin.NoRestartWins.Value = ProgressDefaults.Zero;
+            BepinexPlugin.NextIndex.Value = ProgressDefaults.Zero;
+            BepinexPlugin.WonLoadoutIds.Value = ProgressDefaults.EmptyText;
             BepinexPlugin.FailedCharacterId.Value = failedId;
             BepinexPlugin.FailedPlayerType.Value = failedType;
             BepinexPlugin.FailedRosterIndex.Value = failedIndex;
             BepinexPlugin.PendingLossChoice.Value = true;
-            BepinexPlugin.PendingCharacterId.Value = "";
-            BepinexPlugin.PendingPlayerType.Value = -1;
+            BepinexPlugin.PendingCharacterId.Value = ProgressDefaults.EmptyText;
+            BepinexPlugin.PendingPlayerType.Value = ProgressDefaults.Unassigned;
             ClearActiveRun();
             BepinexPlugin.SaveProgress();
 
@@ -803,33 +803,33 @@ internal static class RotatingWinStreakHooks
 
         internal static void ClearActiveRun()
         {
-            BepinexPlugin.ActiveRun.Value = false;
-            BepinexPlugin.ActiveRunHadCountedReload.Value = false;
-            BepinexPlugin.ActiveCharacterId.Value = "";
-            BepinexPlugin.ActivePlayerType.Value = 0;
-            BepinexPlugin.ActiveRosterIndex.Value = -1;
+            BepinexPlugin.ActiveRun.Value = ProgressDefaults.False;
+            BepinexPlugin.ActiveRunHadCountedReload.Value = ProgressDefaults.False;
+            BepinexPlugin.ActiveCharacterId.Value = ProgressDefaults.EmptyText;
+            BepinexPlugin.ActivePlayerType.Value = ProgressDefaults.InitialPlayerType;
+            BepinexPlugin.ActiveRosterIndex.Value = ProgressDefaults.Unassigned;
         }
 
         private static void ClearFailureChoice()
         {
-            BepinexPlugin.PendingLossChoice.Value = false;
-            BepinexPlugin.PendingCharacterId.Value = "";
-            BepinexPlugin.PendingPlayerType.Value = -1;
-            BepinexPlugin.FailedCharacterId.Value = "";
-            BepinexPlugin.FailedPlayerType.Value = 0;
-            BepinexPlugin.FailedRosterIndex.Value = -1;
+            BepinexPlugin.PendingLossChoice.Value = ProgressDefaults.False;
+            BepinexPlugin.PendingCharacterId.Value = ProgressDefaults.EmptyText;
+            BepinexPlugin.PendingPlayerType.Value = ProgressDefaults.Unassigned;
+            BepinexPlugin.FailedCharacterId.Value = ProgressDefaults.EmptyText;
+            BepinexPlugin.FailedPlayerType.Value = ProgressDefaults.InitialPlayerType;
+            BepinexPlugin.FailedRosterIndex.Value = ProgressDefaults.Unassigned;
         }
 
         private static void ResetProgress()
         {
             // Invalidate shared rotation state when its roster or ruleset no longer matches.
-            BepinexPlugin.Wins.Value = 0;
-            BepinexPlugin.NoRestartWins.Value = 0;
-            BepinexPlugin.NextIndex.Value = 0;
-            BepinexPlugin.WonLoadoutIds.Value = "";
+            BepinexPlugin.Wins.Value = ProgressDefaults.Zero;
+            BepinexPlugin.NoRestartWins.Value = ProgressDefaults.Zero;
+            BepinexPlugin.NextIndex.Value = ProgressDefaults.Zero;
+            BepinexPlugin.WonLoadoutIds.Value = ProgressDefaults.EmptyText;
             ClearActiveRun();
             ClearFailureChoice();
-            BepinexPlugin.PendingLossChoice.Value = false;
+            BepinexPlugin.PendingLossChoice.Value = ProgressDefaults.False;
         }
 
         private static IEnumerator ShowLossNoticeNextFrame(string reason = null)
@@ -1414,14 +1414,20 @@ internal static class RotatingWinStreakHooks
     {
         private static bool _bypassNextModePrompt;
 
-        // Game versions expose one of two StartGame overloads; select only the supported signatures.
+        // The unseeded overload forwards to the seeded overload, so patch only one to avoid
+        // processing the same start twice. Older game versions may expose only the unseeded form.
         private static IEnumerable<MethodBase> TargetMethods()
         {
-            return typeof(GameMaster)
+            var startMethods = typeof(GameMaster)
                 .GetMethods(BindingFlags.Public | BindingFlags.Static)
                 .Where(method =>
                     method.Name == nameof(GameMaster.StartGame) &&
-                    (method.GetParameters().Length == 12 || method.GetParameters().Length == 13));
+                    (method.GetParameters().Length == 12 || method.GetParameters().Length == 13))
+                .ToArray();
+            var supportedParameterCount = startMethods.Any(method => method.GetParameters().Length == 13)
+                ? 13
+                : 12;
+            return startMethods.Where(method => method.GetParameters().Length == supportedParameterCount);
         }
 
         private static bool Prefix(object[] __args)
