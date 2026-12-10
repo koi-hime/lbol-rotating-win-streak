@@ -14,12 +14,12 @@
     "Gameplay",
     "Misc"
   ],
-  "PublishedFileId": 0,
+  "PublishedFileId": 3853743472,
   "GUID": "koihime.lbol.rotatingwinstreak",
   "Dependencies": [
     "BepInEx-BepInExPack-5.4.2100",
     "neo.lbol.frameworks.entitySideloader",
     "koihime.LBoLModUtilities"
   ],
-  "LastUpdateTime": 1796882871
+  "LastUpdateTime": 1796883138
 }
