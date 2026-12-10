@@ -204,8 +204,9 @@ internal static class RotatingWinStreakHooks
             GameMode gameMode)
         {
             var fateMode = showRandomResult ? "Reveal Fate" : "Hidden Fate";
+            var selectedJadeBoxes = jadeBoxes.ToArray();
             // Sort IDs so equivalent Jade Box selections produce the same signature in any UI order.
-            var jadeBoxIds = jadeBoxes
+            var jadeBoxIds = selectedJadeBoxes
                 .Select(jadeBox => jadeBox.Id)
                 .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
@@ -226,11 +227,13 @@ internal static class RotatingWinStreakHooks
                     string.Join("|", signature.Split('|').Take(4)),
                     StringComparison.Ordinal);
 
-            var puzzleSummary = puzzleFlags.ToString();
-            var jadeBoxSummary = jadeBoxIds.Length == 0 ? "None" : string.Join(", ", jadeBoxIds);
-            var summary =
-                $"Fate: {fateMode}; Difficulty: {difficulty}; Game mode: {gameMode}; " +
-                $"Puzzle flags: {puzzleSummary}; Jade boxes: {jadeBoxSummary}";
+            var summary = FormatRulesetSummary(
+                fateMode,
+                difficulty,
+                gameMode,
+                PuzzleFlags.EnumerateComponents(puzzleFlags)
+                    .Select(flag => PuzzleFlags.GetDisplayWord(flag)?.Name ?? flag.ToString()),
+                selectedJadeBoxes.Select(jadeBox => jadeBox.Name));
 
             if (!string.IsNullOrEmpty(oldSignature) &&
                 !string.Equals(oldSignature, signature, StringComparison.Ordinal) &&
@@ -252,6 +255,62 @@ internal static class RotatingWinStreakHooks
             BepinexPlugin.RulesetSummary.Value = summary;
             BepinexPlugin.RulesetFateMode.Value = fateMode;
             BepinexPlugin.SaveProgress();
+        }
+
+        internal static string GetCurrentRulesetSummary()
+        {
+            var parts = BepinexPlugin.RulesetSignature.Value.Split('|');
+            if ((parts.Length != 4 && parts.Length != 5) ||
+                !Enum.TryParse(parts[1], out GameDifficulty difficulty) ||
+                !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var puzzleValue))
+            {
+                return BepinexPlugin.RulesetSummary.Value;
+            }
+
+            var gameMode = parts.Length == 5 && Enum.TryParse(parts[4], out GameMode savedGameMode)
+                ? savedGameMode
+                : GameMode.FreeMode;
+            var knownJadeBoxIds = Library.EnumerateJadeBoxTypes()
+                .Select(pair => pair.Item2.Id)
+                .ToArray();
+            var jadeBoxNames = parts[3]
+                .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(Uri.UnescapeDataString)
+                .Select(id =>
+                {
+                    var canonicalId = knownJadeBoxIds.FirstOrDefault(
+                        knownId => string.Equals(knownId, id, StringComparison.OrdinalIgnoreCase));
+                    return canonicalId == null
+                        ? id
+                        : Library.TryCreateJadeBox(canonicalId)?.Name ?? id;
+                });
+            var puzzleNames = PuzzleFlags.EnumerateComponents((PuzzleFlag)puzzleValue)
+                .Select(flag => PuzzleFlags.GetDisplayWord(flag)?.Name ?? flag.ToString());
+            return FormatRulesetSummary(parts[0], difficulty, gameMode, puzzleNames, jadeBoxNames);
+        }
+
+        private static string FormatRulesetSummary(
+            string fateMode,
+            GameDifficulty difficulty,
+            GameMode gameMode,
+            IEnumerable<string> puzzleNames,
+            IEnumerable<string> jadeBoxNames)
+        {
+            var puzzleItems = puzzleNames
+                .Select(name => $"- {name}")
+                .ToArray();
+            var jadeBoxItems = jadeBoxNames
+                .OrderBy(name => name, StringComparer.CurrentCulture)
+                .Select(name => $"- {name}")
+                .ToArray();
+            var puzzleSummary = puzzleItems.Length == 0 ? "None" : string.Join("\n", puzzleItems);
+            var jadeBoxSummary = jadeBoxItems.Length == 0 ? "None" : string.Join("\n", jadeBoxItems);
+            return
+                $"Fate: {fateMode}\n" +
+                $"Difficulty: {difficulty}\n" +
+                $"Game mode: {gameMode}\n\n" +
+                $"Puzzle flags:\n{puzzleSummary}\n\n" +
+                $"Jade boxes:\n{jadeBoxSummary}";
         }
 
         internal static void RestoreLastRunRuleset(StartGamePanel panel)
@@ -395,7 +454,11 @@ internal static class RotatingWinStreakHooks
 
         internal static void ShowDialogForPendingLoss()
         {
-            ShowRestartOption();
+            BepinexPlugin.PendingLossChoice.Value = false;
+            BepinexPlugin.PendingCharacterId.Value = "";
+            BepinexPlugin.PendingPlayerType.Value = -1;
+            BepinexPlugin.SaveProgress();
+            BepinexPlugin.Instance.StartCoroutine(ShowLossNoticeNextFrame());
         }
 
         internal static void ShowError(string text)
@@ -407,7 +470,6 @@ internal static class RotatingWinStreakHooks
             StartGamePanel panel,
             string targetId,
             int playerType,
-            bool isLossContinuation,
             string text,
             string rightColumnText = null,
             bool cancelEndsStreak = false,
@@ -417,7 +479,7 @@ internal static class RotatingWinStreakHooks
                 text,
                 () =>
                 {
-                    BeginChallengeSelection(panel, targetId, playerType, isLossContinuation);
+                    BeginChallengeSelection(panel, targetId, playerType);
                     if (autoStart && SelectionArmed)
                     {
                         panel.characterConfirmButton.onClick.Invoke();
@@ -426,11 +488,7 @@ internal static class RotatingWinStreakHooks
                 },
                 () =>
                 {
-                    if (isLossContinuation)
-                    {
-                        DeferLossChoice();
-                    }
-                    else if (cancelEndsStreak)
+                    if (cancelEndsStreak)
                     {
                         BepinexPlugin.Instance.StartCoroutine(ShowEndStreakConfirmationNextFrame());
                     }
@@ -715,7 +773,7 @@ internal static class RotatingWinStreakHooks
             var failedType = BepinexPlugin.ActivePlayerType.Value;
             var failedIndex = BepinexPlugin.ActiveRosterIndex.Value;
 
-            // A normal run loss resets both streaks and rotation progress, retaining only retry context.
+            // A run loss resets both streaks and rotation progress while retaining context for the notice.
             BepinexPlugin.Wins.Value = 0;
             BepinexPlugin.NoRestartWins.Value = 0;
             BepinexPlugin.NextIndex.Value = 0;
@@ -729,7 +787,7 @@ internal static class RotatingWinStreakHooks
             ClearActiveRun();
             BepinexPlugin.SaveProgress();
 
-            BepinexPlugin.Instance.StartCoroutine(ShowLossChoiceNextFrame(reason));
+            BepinexPlugin.Instance.StartCoroutine(ShowLossNoticeNextFrame(reason));
         }
 
         internal static void EndStreakManually()
@@ -737,24 +795,6 @@ internal static class RotatingWinStreakHooks
             ResetProgress();
             BepinexPlugin.SaveProgress();
             BepinexPlugin.Log.DoLog("The rotating win streak was ended manually.", LogLevel.Info);
-        }
-
-        internal static void SetPendingTarget(string characterId, int playerType)
-        {
-            // This continuation is consumed by the rotating button after the dialog closes.
-            BepinexPlugin.PendingLossChoice.Value = false;
-            BepinexPlugin.PendingCharacterId.Value = characterId;
-            BepinexPlugin.PendingPlayerType.Value = playerType;
-            BepinexPlugin.SaveProgress();
-        }
-
-        internal static void DeferLossChoice()
-        {
-            // Keep the failure context so the player can reopen the choices from the mode button.
-            BepinexPlugin.PendingLossChoice.Value = true;
-            BepinexPlugin.PendingCharacterId.Value = "";
-            BepinexPlugin.PendingPlayerType.Value = -1;
-            BepinexPlugin.SaveProgress();
         }
 
         internal static void ClearActiveRun()
@@ -788,85 +828,26 @@ internal static class RotatingWinStreakHooks
             BepinexPlugin.PendingLossChoice.Value = false;
         }
 
-        private static IEnumerator ShowLossChoiceNextFrame(string reason)
+        private static IEnumerator ShowLossNoticeNextFrame(string reason = null)
         {
             yield return null;
-            ShowRestartOption(reason);
-        }
-
-        private static void ShowRestartOption(string reason = null)
-        {
-            if (!TryGetRoster(out var roster, out var error))
-            {
-                DeferLossChoice();
-                ShowError(error);
-                return;
-            }
-
-            var firstCharacterId = roster[0];
             var failedCharacterName = GetCharacterDisplayName(BepinexPlugin.FailedCharacterId.Value);
-            // MessageDialog only supports Confirm/Cancel, so the three choices are presented in sequence.
-            // todo: perhaps we need to add a custom dialog with three buttons to avoid the extra step.
-            ShowDialog(
-                $"Your rotating win streak ended with {failedCharacterName}" +
-                (string.IsNullOrEmpty(reason) ? "." : $": {reason}") + " " +
-                "Both streaks and all cleared loadouts have been reset.\n\n" +
-                $"Confirm: Restart with {firstCharacterId}, Type A.\n" +
-                $"Cancel: Choose between retrying {failedCharacterName} or taking the next character.",
-                () => SetPendingTarget(firstCharacterId, TypeAIndex),
-                () => BepinexPlugin.Instance.StartCoroutine(ShowRetryOptionNextFrame()),
-                GetCharacterDefeatedPortrait(BepinexPlugin.FailedCharacterId.Value));
+            var reasonText = string.IsNullOrEmpty(reason) ? "" : $"\n\n{reason}";
+            DialogUtilities.ShowMessage(new MessageContent
+            {
+                Icon = MessageIcon.Warning,
+                Buttons = DialogButtons.Confirm,
+                Text = $"Your rotating win streak ended with {failedCharacterName}. " +
+                    $"Both streaks and all cleared loadouts have been reset.{reasonText}\n\n" +
+                    "Choose any character using the normal character selection screen, then select Rotating Win Streak to begin a new streak.",
+                OnConfirm = OnLossNoticeConfirmed
+            }, GetCharacterDefeatedPortrait(BepinexPlugin.FailedCharacterId.Value));
         }
 
-        private static IEnumerator ShowRetryOptionNextFrame()
+        private static void OnLossNoticeConfirmed()
         {
-            yield return null;
-            var failedCharacterId = BepinexPlugin.FailedCharacterId.Value;
-            var failedCharacterName = GetCharacterDisplayName(failedCharacterId);
-            ShowDialog(
-                $"Confirm: Retry {failedCharacterName} with the same Type.\n" +
-                "Cancel: See the next-character option.",
-                () => SetPendingTarget(
-                    failedCharacterId,
-                    BepinexPlugin.FailedPlayerType.Value),
-                () => BepinexPlugin.Instance.StartCoroutine(ShowNextCharacterOptionNextFrame()),
-                GetCharacterDefeatedPortrait(failedCharacterId));
-        }
-
-        private static IEnumerator ShowNextCharacterOptionNextFrame()
-        {
-            yield return null;
-            var roster = ParseCharacterIds();
-            // The next option follows the failed roster position and wraps to the first character.
-            var nextIndex = FindRosterIndex(roster, BepinexPlugin.FailedCharacterId.Value);
-            if (nextIndex < 0)
-            {
-                nextIndex = 0;
-            }
-            else if (roster.Count > 0)
-            {
-                nextIndex = (nextIndex + 1) % roster.Count;
-            }
-
-            var nextId = roster.Count > 0 ? roster[nextIndex] : "the first configured character";
-            var nextCharacterName = roster.Count > 0 ? GetCharacterDisplayName(nextId) : nextId;
-            ShowDialog(
-                $"Confirm: Continue with {nextCharacterName} and choose Type A or B.\n" +
-                "Cancel: Decide later; the rotating win streak button will reopen these choices.",
-                () =>
-                {
-                    if (roster.Count > 0)
-                    {
-                        SetPendingTarget(nextId, -1);
-                    }
-                    else
-                    {
-                        DeferLossChoice();
-                        ShowError("The character roster is empty. Add character IDs in the mod configuration.");
-                    }
-                },
-                DeferLossChoice,
-                roster.Count > 0 ? GetCharacterStandPortrait(nextId) : null);
+            ClearFailureChoice();
+            BepinexPlugin.SaveProgress();
         }
 
         private static void ShowDialog(
@@ -935,19 +916,13 @@ internal static class RotatingWinStreakHooks
         private static void BeginChallengeSelection(
             StartGamePanel panel,
             string targetId,
-            int playerType,
-            bool isLossContinuation)
+            int playerType)
         {
             // Lock the roster character and, when already chosen, its type before normal setup continues.
             var index = panel._players.FindIndex(
                 player => string.Equals(player.Id, targetId, StringComparison.OrdinalIgnoreCase));
             if (index < 0)
             {
-                if (isLossContinuation)
-                {
-                    DeferLossChoice();
-                }
-
                 ShowError($"The character '{targetId}' is not currently selectable. Check the roster ID and ensure its mod is enabled.");
                 return;
             }
@@ -1095,10 +1070,9 @@ internal static class RotatingWinStreakHooks
                 return;
             }
 
-            var pendingId = BepinexPlugin.PendingCharacterId.Value;
+            var pendingId = hasStreakProgress ? BepinexPlugin.PendingCharacterId.Value : "";
             var isStartingNewStreak = !RotatingWinStreakState.HasStreakProgress &&
-                string.IsNullOrEmpty(pendingId) &&
-                string.IsNullOrEmpty(BepinexPlugin.FailedCharacterId.Value);
+                string.IsNullOrEmpty(pendingId);
             var selectedCharacterId = isStartingNewStreak ? panel._player?.Id : null;
             var targetId = !string.IsNullOrEmpty(pendingId)
                 ? pendingId
@@ -1124,7 +1098,6 @@ internal static class RotatingWinStreakHooks
                     playerType = unclearedLoadouts[0];
                 }
             }
-            var isLossContinuation = !string.IsNullOrEmpty(BepinexPlugin.FailedCharacterId.Value);
             var availableLoadouts = RotatingWinStreakState.GetUnclearedLoadouts(targetId);
             var loadoutText = playerType < 0
                 ? RotatingWinStreakState.FormatLoadoutChoices(availableLoadouts)
@@ -1138,8 +1111,11 @@ internal static class RotatingWinStreakHooks
                 $"Next character: {targetId}\n" +
                 $"Loadout to clear: {loadoutText}\n\n";
 
-            var textRight = $"Current rules: {(string.IsNullOrEmpty(BepinexPlugin.RulesetSummary.Value) ? "Set by the first run" : BepinexPlugin.RulesetSummary.Value)}\n" +
-                "Warning: Different Fate, difficulty, puzzle flags, or Jade Boxes reset both streaks and rotation progress.\n\n" +
+            var rulesSummary = string.IsNullOrEmpty(BepinexPlugin.RulesetSignature.Value)
+                ? "Set by the first run"
+                : RotatingWinStreakState.GetCurrentRulesetSummary();
+            var textRight = $"Current rules:\n\n{rulesSummary}\n\n" +
+                "Warning: Different Fate, difficulty, game mode, puzzle flags, or Jade Boxes reset both streaks and rotation progress.\n\n" +
                 (hasStreakProgress
                     ? "Confirm to continue. Cancel to end the streak (you will be asked to confirm)."
                     : "Confirm to continue to the normal character and difficulty setup. Cancel to leave the rotation unchanged.");
@@ -1148,7 +1124,6 @@ internal static class RotatingWinStreakHooks
                 panel,
                 targetId,
                 playerType,
-                isLossContinuation,
                 textLeft,
                 textRight,
                 cancelEndsStreak: hasStreakProgress,

@@ -13,10 +13,10 @@ A Lost Branch of Legend mode that tracks a persistent win streak and cycles thro
 - After one loadout wins, the next streak confirmation selects the character's only uncleared loadout automatically. A normal run started while this profile has streak progress prompts whether to count it as a rotating run.
 - The **restart-tolerant streak** continues when a counted restart occurs. The **no-restart streak** resets on a counted restart. A normal run loss resets both counters and all cleared loadouts.
 - **Require Perfect resolution** is an optional, opt-out setting. When enabled, only a True End counts as a win; a normal ending, including losing at Seija, ends the streak.
-- Wins count unique loadout clears. The follow-up choices let you restart with the first roster character's Type A, retry the failed character and type, or choose the next roster character and its type.
+- Wins count unique loadout clears. After a loss, acknowledge the notice and use the normal character selection controls to choose who starts the next streak.
 - After a rotating-mode win, **Continue Rotation** on the results screen closes the vanilla results flow and opens one confirmation for the next required character/loadout. Confirming it starts the run without another character or difficulty confirmation.
-- The loss-choice dialogs show the failed character's defeated stand; the next-character choice and challenge confirmation show the relevant character's stand portrait.
-- If you defer the loss choice, click the rotating streak button to reopen it.
+- The loss notice identifies the character whose run ended and directs you back to vanilla character selection.
+- The rules summary uses localized puzzle-flag and Jade Box names, with each rules section on its own lines.
 - The in-run overlay shows both streak counters, fully cleared characters, cleared loadouts, the current Fate mode, and the next required character/loadout.
 
 ## Configuration and saved progress
