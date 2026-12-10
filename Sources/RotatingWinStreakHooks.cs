@@ -297,20 +297,20 @@ internal static class RotatingWinStreakHooks
             IEnumerable<string> jadeBoxNames)
         {
             var puzzleItems = puzzleNames
-                .Select(name => $"- {name}")
+                .Select(name => $"{name}")
                 .ToArray();
             var jadeBoxItems = jadeBoxNames
                 .OrderBy(name => name, StringComparer.CurrentCulture)
-                .Select(name => $"- {name}")
+                .Select(name => $"{name}")
                 .ToArray();
-            var puzzleSummary = puzzleItems.Length == 0 ? "None" : string.Join("\n", puzzleItems);
-            var jadeBoxSummary = jadeBoxItems.Length == 0 ? "None" : string.Join("\n", jadeBoxItems);
+            var puzzleSummary = puzzleItems.Length == 0 ? "None" : string.Join(", ", puzzleItems);
+            var jadeBoxSummary = jadeBoxItems.Length == 0 ? "None" : string.Join(", ", jadeBoxItems);
             return
                 $"Fate: {fateMode}\n" +
                 $"Difficulty: {difficulty}\n" +
                 $"Game mode: {gameMode}\n\n" +
-                $"Puzzle flags:\n{puzzleSummary}\n\n" +
-                $"Jade boxes:\n{jadeBoxSummary}";
+                $"Requests:\n\t{puzzleSummary}\n\n" +
+                $"Jade boxes:\n\t{jadeBoxSummary}";
         }
 
         internal static void RestoreLastRunRuleset(StartGamePanel panel)
@@ -493,8 +493,12 @@ internal static class RotatingWinStreakHooks
                         BepinexPlugin.Instance.StartCoroutine(ShowEndStreakConfirmationNextFrame());
                     }
                 },
-                GetCharacterStandPortrait(targetId),
-                rightColumnText);
+                new ShowMessageAdditionalParameters
+                {
+                    CharacterPortrait = GetCharacterStandPortrait(targetId),
+                    RightColumnText = rightColumnText,
+                    AutoSizeFont = true
+                });
         }
 
         private static IEnumerator ShowEndStreakConfirmationNextFrame()
@@ -841,7 +845,10 @@ internal static class RotatingWinStreakHooks
                     $"Both streaks and all cleared loadouts have been reset.{reasonText}\n\n" +
                     "Choose any character using the normal character selection screen, then select Rotating Win Streak to begin a new streak.",
                 OnConfirm = OnLossNoticeConfirmed
-            }, GetCharacterDefeatedPortrait(BepinexPlugin.FailedCharacterId.Value));
+            }, new ShowMessageAdditionalParameters
+            {
+                CharacterPortrait = GetCharacterDefeatedPortrait(BepinexPlugin.FailedCharacterId.Value)
+            });
         }
 
         private static void OnLossNoticeConfirmed()
@@ -854,8 +861,7 @@ internal static class RotatingWinStreakHooks
             string text,
             Action onConfirm = null,
             Action onCancel = null,
-            Sprite characterPortrait = null,
-            string rightColumnText = null)
+            ShowMessageAdditionalParameters additionalParameters = null)
         {
             DialogUtilities.ShowMessage(new MessageContent
             {
@@ -864,7 +870,7 @@ internal static class RotatingWinStreakHooks
                 Text = text,
                 OnConfirm = onConfirm,
                 OnCancel = onCancel
-            }, characterPortrait, rightColumnText);
+            }, additionalParameters ?? null);
         }
 
         private static Sprite GetCharacterDefeatedPortrait(string characterId)
@@ -1115,9 +1121,9 @@ internal static class RotatingWinStreakHooks
                 ? "Set by the first run"
                 : RotatingWinStreakState.GetCurrentRulesetSummary();
             var textRight = $"Current rules:\n\n{rulesSummary}\n\n" +
-                "Warning: Different Fate, difficulty, game mode, puzzle flags, or Jade Boxes reset both streaks and rotation progress.\n\n" +
+                "Warning: Different Fate, Difficulty, Game Mode, Requests, or Jade Boxes reset both streaks and rotation progress.\n\n" +
                 (hasStreakProgress
-                    ? "Confirm to continue. Cancel to end the streak (you will be asked to confirm)."
+                    ? "Confirm to continue or Cancel to end the streak (you will be asked to confirm)."
                     : "Confirm to continue to the normal character and difficulty setup. Cancel to leave the rotation unchanged.");
 
             RotatingWinStreakState.ShowChallengeConfirmation(
