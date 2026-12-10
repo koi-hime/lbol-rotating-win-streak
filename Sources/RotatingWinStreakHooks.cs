@@ -1299,7 +1299,7 @@ internal static class RotatingWinStreakHooks
             continueRect.pivot = returnRect.pivot;
             // todo: Place this button just above the return button, with a 16-unit gap between their edges.
             continueRect.anchoredPosition =
-                returnRect.anchoredPosition + Vector2.up * (continueRect.sizeDelta.x + 16f);
+                returnRect.anchoredPosition + Vector2.up * (continueRect.sizeDelta.y + 16f);
             _continueButton.gameObject.SetActive(false);
         }
 
